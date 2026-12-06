@@ -1,0 +1,450 @@
+//@version=6
+// TREX · Trigger Price Action (Saeed Khakestar), personal notes of Shayan Zavvarei, pages 1–117
+// v0.1: shared engine only (no setups yet)
+//   timeframe ladder · ATR of three timeframes · candle classes · ATR-rule pivots
+//   pivot zones · FTC · trigger lines · SL/TP helper (text model, p.103)
+indicator("TREX v0.1 · موتور مشترک", shorttitle = "TREX v0.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+
+// ═════════════════════════════ inputs ═════════════════════════════
+const string G_TF  = "۱. تایم‌فریم‌ها"
+const string G_ATR = "۲. ATR و دسته‌ی کندل"
+const string G_PIV = "۳. پیوت با قاعده‌ی ATR"
+const string G_ZON = "۴. ناحیه‌ی پیوت و FTC"
+const string G_TP  = "۵. استاپ و تارگت"
+const string G_VIS = "۶. نمایش"
+
+string tfPatIn = input.timeframe("", "تایم پترن (خالی = یک پله بالاتر از چارت)", group = G_TF)
+string tfStrIn = input.timeframe("", "تایم ساختار (خالی = یک پله بالاتر از پترن)", group = G_TF)
+
+int    atrLen   = input.int(14, "طول ATR", minval = 1, group = G_ATR)
+string atrType  = input.string("RMA", "نوع میانگین ATR", options = ["RMA", "SMA", "EMA"], group = G_ATR)
+float  clsSpin  = input.float(80.0, "مرز اسپینینگ / استاندارد (٪ ATR)", group = G_ATR)
+float  clsStd   = input.float(120.0, "مرز استاندارد / لانگ‌بار (٪ ATR)", group = G_ATR)
+float  clsLong  = input.float(250.0, "مرز لانگ‌بار / اسپایک (٪ ATR)", group = G_ATR)
+float  fbShadow = input.float(20.0, "فول‌بادی: حداکثر مجموع شدوها (٪ کندل)", group = G_ATR)
+
+float pvLegAtr  = input.float(2.4, "رفت: حداقل طول لگ (× ATR)", step = 0.1, group = G_PIV)
+int   pvLegBars = input.int(3, "رفت: یا حداقل تعداد کندل", minval = 1, group = G_PIV)
+float pvRetAtr  = input.float(1.0, "برگشت: حداقل اندازه (× ATR)", step = 0.1, group = G_PIV)
+int   pvRetBars = input.int(2, "برگشت: حداکثر تعداد کندل", minval = 1, group = G_PIV)
+float pvBigAtr  = input.float(1.2, "برگشت با یک کندل بزرگ (× ATR)", step = 0.1, group = G_PIV)
+bool  pvCover   = input.bool(true, "کندل برگشتی باید کندل پیوت را بپوشاند", group = G_PIV)
+
+const string ZN_BODY = "شدو تا بدنه"
+const string ZN_FIX  = "ثابت (حداکثر پهنا)"
+string znMode  = input.string(ZN_BODY, "مرز دوم ناحیه", options = [ZN_BODY, ZN_FIX], group = G_ZON)
+float  znMax   = input.float(0.5, "حداکثر پهنای ناحیه (× ATR)", step = 0.05, group = G_ZON)
+float  znMin   = input.float(0.1, "حداقل پهنای ناحیه (× ATR)", step = 0.05, group = G_ZON)
+int    znTouch = input.int(3, "حداکثر برخورد", minval = 1, group = G_ZON)
+int    znKeep  = input.int(6, "تعداد ناحیه در هر تایم", minval = 1, maxval = 40, group = G_ZON)
+const string FTC_BOX = "میانه‌ی باکس"
+const string FTC_ATR = "کلوز ± ATR تایم پایین‌تر"
+string ftcMode = input.string(FTC_BOX, "روش FTC", options = [FTC_BOX, FTC_ATR], group = G_ZON)
+
+const string TP_TEXT = "متن جزوه"
+const string TP_MULT = "ضریب ATR تریگر"
+string tpModel = input.string(TP_TEXT, "مدل تارگت", options = [TP_TEXT, TP_MULT], group = G_TP)
+float  tpM1    = input.float(1.0, "ضریب T1", step = 0.5, group = G_TP, inline = "m")
+float  tpM2    = input.float(3.0, "T2", step = 0.5, group = G_TP, inline = "m")
+float  tpM3    = input.float(7.0, "T3", step = 0.5, group = G_TP, inline = "m")
+float  slMax   = input.float(1.0, "حداکثر استاپ (× ATR تریگر)", step = 0.1, group = G_TP)
+
+bool showS     = input.bool(true, "پیوت ساختار", group = G_VIS, inline = "s")
+bool zoneS     = input.bool(true, "ناحیه", group = G_VIS, inline = "s")
+bool showP     = input.bool(true, "پیوت پترن", group = G_VIS, inline = "p")
+bool zoneP     = input.bool(true, "ناحیه", group = G_VIS, inline = "p")
+bool showT     = input.bool(true, "پیوت تریگر", group = G_VIS, inline = "t")
+bool zoneT     = input.bool(false, "ناحیه", group = G_VIS, inline = "t")
+bool showWeak  = input.bool(false, "پیوت‌هایی که شرط ATR را ندارند (خاکستری)", group = G_VIS)
+bool showFtc   = input.bool(true, "خط FTC", group = G_VIS)
+bool tlShow    = input.bool(true, "تریگرلاین", group = G_VIS)
+bool showSpike = input.bool(true, "علامت اسپایک", group = G_VIS)
+bool showPin   = input.bool(false, "علامت پین‌بار", group = G_VIS)
+bool colorBars = input.bool(false, "رنگ کندل بر اساس دسته", group = G_VIS)
+bool showTable = input.bool(true, "جدول اطلاعات", group = G_VIS)
+
+// ═════════════════════════════ timeframe ladder ═════════════════════════════
+// standard ladder: 1m 5m 15m 1H 4H D W M ; chart = trigger
+f_up(int sec) =>
+    sec < 60 ? "1" : sec < 300 ? "5" : sec < 900 ? "15" : sec < 3600 ? "60" : sec < 14400 ? "240" : sec < 86400 ? "1D" : sec < 604800 ? "1W" : "1M"
+
+f_tfName(string tf) =>
+    int s = timeframe.in_seconds(tf)
+    s < 3600 ? str.tostring(s / 60) + "m" : s < 86400 ? str.tostring(s / 3600) + "H" : s < 604800 ? "D" : s < 2419200 ? "W" : "M"
+
+int    secT = timeframe.in_seconds(timeframe.period)
+string tfP  = tfPatIn == "" ? f_up(secT) : tfPatIn
+string tfS  = tfStrIn == "" ? f_up(timeframe.in_seconds(tfP)) : tfStrIn
+
+// ═════════════════════════════ ATR ═════════════════════════════
+f_atr() =>
+    float tr = ta.tr(true)
+    float a1 = ta.rma(tr, atrLen)
+    float a2 = ta.sma(tr, atrLen)
+    float a3 = ta.ema(tr, atrLen)
+    atrType == "SMA" ? a2 : atrType == "EMA" ? a3 : a1
+
+f_atrPrev() =>
+    float a = f_atr()
+    a[1]
+
+// previous closed bar of each timeframe: no repainting
+float aT = f_atrPrev()
+float aP = request.security(syminfo.tickerid, tfP, f_atrPrev(), lookahead = barmerge.lookahead_on)
+float aS = request.security(syminfo.tickerid, tfS, f_atrPrev(), lookahead = barmerge.lookahead_on)
+
+float pip = syminfo.mintick * 10
+f_px(float x) =>
+    na(x) ? "–" : str.tostring(x, format.mintick)
+f_pip(float x) =>
+    na(x) ? "–" : str.tostring(x / pip, "#.#")
+
+// ═════════════════════════════ candle classes (p.3, p.34, p.85) ═════════════════════════════
+float rng  = high - low
+float pct  = aT > 0 ? rng / aT * 100 : na
+int   cls  = na(pct) ? 0 : pct < clsSpin ? 1 : pct <= clsStd ? 2 : pct <= clsLong ? 3 : 4
+float body = math.abs(close - open)
+float upSh = high - math.max(open, close)
+float dnSh = math.min(open, close) - low
+bool  fullBody = rng > 0 and upSh + dnSh <= rng * fbShadow / 100
+bool  pinBull  = rng > 0 and math.min(open, close) >= low + rng * 0.75 and dnSh >= 2.5 * math.max(body, syminfo.mintick) and upSh <= rng * 0.10
+bool  pinBear  = rng > 0 and math.max(open, close) <= high - rng * 0.75 and upSh >= 2.5 * math.max(body, syminfo.mintick) and dnSh <= rng * 0.10
+
+f_clsName(int c) =>
+    c == 1 ? "اسپینینگ" : c == 2 ? "استاندارد" : c == 3 ? "لانگ‌بار" : c == 4 ? "اسپایک" : "–"
+
+// ═════════════════════════════ ATR-rule pivots (p.4–5, 79–80) ═════════════════════════════
+// One zigzag per timeframe (trigger, pattern, structure). Each level reads its own candles:
+// the candle of that timeframe is rebuilt from chart bars, so shadow, body, cover and FTC
+// come from the D / 4H candle itself, not from the chart bar.
+// A swing flips when price returns pvRetAtr × ATR from the extreme. The pivot is "ok" only if
+//   leg   : ≥ pvLegAtr × ATR, or ≥ pvLegBars candles of that timeframe
+//   speed : the return took ≤ pvRetBars candles of that timeframe, or one candle ≥ pvBigAtr × ATR
+//   cover : a later candle closed beyond the far end of the pivot candle (if pvCover is on)
+
+// running candle of timeframe tf, built from chart bars
+f_htf(string tf) =>
+    var int   idx = 0
+    var float o   = na
+    var float h   = na
+    var float l   = na
+    if timeframe.change(tf) or na(o)
+        idx := idx + 1
+        o   := open
+        h   := high
+        l   := low
+    else
+        h := math.max(h, high)
+        l := math.min(l, low)
+    [idx, o, h, l, close]
+
+type Piv
+    float price
+    int   bar
+    int   dir       // 1 = high pivot, -1 = low pivot
+    bool  ok = false
+    float bodyEdge
+    float ftc
+    int   ftcBar
+    float legAtr
+    int   nRet
+    bool  legOK = false
+    bool  fast = false
+    bool  cov = false
+
+type ZZ
+    int   lvl
+    int   dir = 0
+    float ext
+    int   extBar
+    int   extIdx
+    float extOpp
+    float extBody
+    float startPrice
+    int   startIdx
+    int   coverIdx
+    int   coverBar
+    float coverClose
+    float coverEnd
+
+method step(ZZ z, float thr, float lowAtr, int idx, float hO, float hH, float hL, float hC) =>
+    Piv res = na
+    if not na(thr) and thr > 0 and not na(hO)
+        if z.dir == 0
+            z.dir        := hC >= hO ? 1 : -1
+            z.ext        := z.dir == 1 ? high : low
+            z.extBar     := bar_index
+            z.extIdx     := idx
+            z.extOpp     := z.dir == 1 ? hL : hH
+            z.extBody    := z.dir == 1 ? math.max(hO, hC) : math.min(hO, hC)
+            z.startPrice := z.dir == 1 ? low : high
+            z.startIdx   := idx
+        else
+            float s    = z.dir
+            float far  = s == 1 ? high : low
+            float back = s == 1 ? low : high
+            if (far - z.ext) * s >= 0
+                z.ext      := far
+                z.extBar   := bar_index
+                z.extIdx   := idx
+                z.coverIdx := na
+            // the pivot candle (and later the cover candle) keep growing until their timeframe closes
+            if idx == z.extIdx
+                z.extOpp  := s == 1 ? hL : hH
+                z.extBody := s == 1 ? math.max(hO, hC) : math.min(hO, hC)
+            if not na(z.coverIdx) and idx == z.coverIdx
+                z.coverClose := hC
+                z.coverEnd   := s == 1 ? hL : hH
+            if na(z.coverIdx) and idx > z.extIdx and (z.extOpp - close) * s > 0
+                z.coverIdx   := idx
+                z.coverBar   := bar_index
+                z.coverClose := hC
+                z.coverEnd   := s == 1 ? hL : hH
+            float ret = (z.ext - back) * s
+            if bar_index > z.extBar and ret >= pvRetAtr * thr
+                int   nRet  = idx - z.extIdx
+                bool  bigC  = hH - hL >= pvBigAtr * thr and (hO - hC) * s > 0
+                bool  fast  = nRet <= pvRetBars or bigC
+                float leg   = (z.ext - z.startPrice) * s
+                bool  legOK = leg >= pvLegAtr * thr or z.extIdx - z.startIdx >= pvLegBars
+                bool  cov   = not na(z.coverIdx)
+                bool  ok    = legOK and fast and (cov or not pvCover)
+                float cEnd  = cov ? z.coverEnd : (s == 1 ? hL : hH)
+                float cCls  = cov ? z.coverClose : hC
+                int   cBar  = cov ? z.coverBar : bar_index
+                float ftc1  = (z.ext + cEnd) / 2
+                float ftc2  = na(lowAtr) ? ftc1 : cCls + s * lowAtr
+                ftc2       := s == 1 ? math.min(ftc2, z.ext) : math.max(ftc2, z.ext)
+                float ftc   = ftcMode == FTC_BOX ? ftc1 : ftc2
+                res := Piv.new(z.ext, z.extBar, int(s), ok, z.extBody, ftc, cBar, leg / thr, nRet, legOK, fast, cov)
+                // flip: start looking for the opposite extreme
+                z.startPrice := z.ext
+                z.startIdx   := z.extIdx
+                z.dir        := -z.dir
+                z.ext        := back
+                z.extBar     := bar_index
+                z.extIdx     := idx
+                z.extOpp     := s == 1 ? hH : hL
+                z.extBody    := s == 1 ? math.min(hO, hC) : math.max(hO, hC)
+                z.coverIdx   := na
+    res
+
+[iS, oS, hS, lS, cS] = f_htf(tfS)
+[iP, oP, hP, lP, cP] = f_htf(tfP)
+
+var ZZ zS = ZZ.new(lvl = 2)
+var ZZ zP = ZZ.new(lvl = 1)
+var ZZ zT = ZZ.new(lvl = 0)
+
+Piv pS = zS.step(aS, aP, iS, oS, hS, lS, cS)
+Piv pP = zP.step(aP, aT, iP, oP, hP, lP, cP)
+Piv pT = zT.step(aT, na, bar_index, open, high, low, close)
+
+// ═════════════════════════════ pivot zones (p.5–8) ═════════════════════════════
+type Zone
+    box    bx
+    line   mid
+    line   ftcLn
+    label  ftcLb
+    int    dir
+    float  top
+    float  bot
+    bool   active = true
+    int    touches = 0
+    bool   inside = true
+    string tag
+
+var array<Zone> zonesS = array.new<Zone>()
+var array<Zone> zonesP = array.new<Zone>()
+var array<Zone> zonesT = array.new<Zone>()
+
+color C_HI = #d9534f
+color C_LO = #1f9d8b
+
+f_manage(array<Zone> arr) =>
+    for z in arr
+        if z.active
+            bool broken = z.dir == 1 ? close > z.top : close < z.bot
+            bool inNow  = high >= z.bot and low <= z.top
+            if inNow and not z.inside
+                z.touches := z.touches + 1
+                z.bx.set_text(z.tag + " " + str.tostring(z.touches))
+                if z.touches >= znTouch
+                    z.bx.set_border_style(line.style_dashed)
+            z.inside := inNow
+            z.bx.set_right(bar_index)
+            z.mid.set_x2(bar_index)
+            if not na(z.ftcLn)
+                z.ftcLn.set_x2(bar_index)
+            if broken
+                z.active := false
+                z.bx.set_bgcolor(color.new(color.gray, 92))
+                z.bx.set_border_color(color.new(color.gray, 70))
+    true
+
+f_newZone(Piv p, string tag, float a, int transp, array<Zone> arr) =>
+    float w   = znMode == ZN_FIX ? znMax * a : math.min(math.max(math.abs(p.price - p.bodyEdge), znMin * a), znMax * a)
+    float top = p.dir == 1 ? p.price : p.price + w
+    float bot = p.dir == 1 ? p.price - w : p.price
+    color c   = p.dir == 1 ? C_HI : C_LO
+    box   b   = box.new(p.bar, top, bar_index, bot, border_color = color.new(c, 40), bgcolor = color.new(c, transp), text = tag, text_size = size.tiny, text_color = color.new(c, 10), text_halign = text.align_right, text_valign = p.dir == 1 ? text.align_top : text.align_bottom)
+    line  m   = line.new(p.bar, (top + bot) / 2, bar_index, (top + bot) / 2, color = color.new(c, 50), style = line.style_dotted)
+    line  f   = showFtc ? line.new(p.ftcBar, p.ftc, bar_index, p.ftc, color = color.new(c, 0), style = line.style_dashed) : na
+    label fl  = showFtc ? label.new(p.ftcBar, p.ftc, "FTC", style = label.style_none, textcolor = color.new(c, 0), size = size.tiny) : na
+    arr.push(Zone.new(b, m, f, fl, p.dir, top, bot, true, 0, true, tag))
+    if arr.size() > znKeep
+        Zone old = arr.shift()
+        old.bx.delete()
+        old.mid.delete()
+        if not na(old.ftcLn)
+            old.ftcLn.delete()
+        if not na(old.ftcLb)
+            old.ftcLb.delete()
+    true
+
+f_drawPiv(Piv p, string tag, string name, bool show, bool zoneOn, float a, int transp, array<Zone> arr) =>
+    if not na(p)
+        color c = p.dir == 1 ? C_HI : C_LO
+        string tip = name + (p.dir == 1 ? " · سقف" : " · کف") + "\nرفت: " + str.tostring(p.legAtr, "#.#") + " ATR " + (p.legOK ? "✓" : "✗") + "\nبرگشت: " + str.tostring(p.nRet) + " کندل " + (p.fast ? "✓" : "✗") + "\nپوشش کندل پیوت: " + (p.cov ? "✓" : "✗") + "\n" + (p.ok ? "پیوت معتبر" : "پیوت معتبر نیست")
+        if p.ok
+            if show
+                label.new(p.bar, p.price, tag, style = p.dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(c, tag == "T" ? 60 : 0), textcolor = color.white, size = size.tiny, tooltip = tip)
+            if zoneOn
+                f_newZone(p, tag, a, transp, arr)
+        else if show and showWeak
+            label.new(p.bar, p.price, "", style = label.style_circle, color = color.new(color.gray, 40), size = size.tiny, tooltip = tip)
+    true
+
+f_manage(zonesS)
+f_manage(zonesP)
+f_manage(zonesT)
+f_drawPiv(pS, "S", "پیوت ساختار", showS, zoneS, aS, 75, zonesS)
+f_drawPiv(pP, "P", "پیوت پترن", showP, zoneP, aP, 85, zonesP)
+f_drawPiv(pT, "T", "پیوت تریگر", showT, zoneT, aT, 90, zonesT)
+
+// ═════════════════════════════ trigger lines (p.15, 98) ═════════════════════════════
+// Rising line: low of the older minor low (shadow) → body of the newer minor low (steepest slope).
+// Falling line: high of the older minor high → body of the newer minor high.
+// A close through the line = trigger (entry setup only, not a reason for the move).
+type TL
+    line  ln
+    int   x1
+    float y1
+    float slope
+    int   dir       // 1 = rising support (break = sell trigger), -1 = falling resistance (break = buy trigger)
+    bool  active = true
+
+var TL  tlUp = na
+var TL  tlDn = na
+var Piv lastLowT  = na
+var Piv lastHighT = na
+
+f_tl(TL t) =>
+    bool brk = false
+    if not na(t)
+        if t.active
+            float y = t.y1 + t.slope * (bar_index - t.x1)
+            t.ln.set_xy2(bar_index, y)
+            if (t.dir == 1 and close < y) or (t.dir == -1 and close > y)
+                t.active := false
+                brk := true
+    brk
+
+bool tlBrkDn = f_tl(tlUp)   // rising line broken down → sell trigger
+bool tlBrkUp = f_tl(tlDn)   // falling line broken up → buy trigger
+if tlBrkDn and tlShow
+    label.new(bar_index, high, "TL▼", style = label.style_label_down, color = color.new(C_HI, 20), textcolor = color.white, size = size.tiny)
+if tlBrkUp and tlShow
+    label.new(bar_index, low, "TL▲", style = label.style_label_up, color = color.new(C_LO, 20), textcolor = color.white, size = size.tiny)
+
+f_newTL(Piv older, Piv newer, int dir) =>
+    TL t = na
+    if newer.bar > older.bar
+        float y2 = newer.bodyEdge
+        float sl = (y2 - older.price) / (newer.bar - older.bar)
+        if (dir == 1 and sl > 0) or (dir == -1 and sl < 0)
+            float yNow = older.price + sl * (bar_index - older.bar)
+            line l = line.new(older.bar, older.price, bar_index, yNow, color = tlShow ? color.new(dir == 1 ? C_LO : C_HI, 0) : color(na), width = 2)
+            t := TL.new(l, older.bar, older.price, sl, dir, true)
+    t
+
+if not na(pT)
+    if pT.dir == -1
+        if not na(lastLowT)
+            TL nt = f_newTL(lastLowT, pT, 1)
+            if not na(nt)
+                if not na(tlUp)
+                    if tlUp.active
+                        tlUp.ln.delete()
+                tlUp := nt
+        lastLowT := pT
+    else
+        if not na(lastHighT)
+            TL nt = f_newTL(lastHighT, pT, -1)
+            if not na(nt)
+                if not na(tlDn)
+                    if tlDn.active
+                        tlDn.ln.delete()
+                tlDn := nt
+        lastHighT := pT
+
+// ═════════════════════════════ SL / TP helper (p.24, p.103) ═════════════════════════════
+// text model:  T1 = ATR trigger · T2 = ATR pattern − ATR trigger · T3 = ATR structure − ATR trigger
+// multiplier model: T1..T3 = m1..m3 × ATR trigger
+// stop never wider than slMax × ATR trigger. Targets measured from entry.
+float tpD1 = tpModel == TP_TEXT ? aT : tpM1 * aT
+float tpD2 = tpModel == TP_TEXT ? aP - aT : tpM2 * aT
+float tpD3 = tpModel == TP_TEXT ? aS - aT : tpM3 * aT
+float slCap = slMax * aT
+
+// used by the setups from v0.2 on: dir 1 = long, -1 = short
+f_levels(float entry, float rawStop, int dir) =>
+    float stopDist = math.min(math.abs(entry - rawStop), slCap)
+    [entry - dir * stopDist, entry + dir * tpD1, entry + dir * tpD2, entry + dir * tpD3]
+
+// ═════════════════════════════ candle marks ═════════════════════════════
+plotshape(showSpike and cls == 4, "اسپایک", shape.diamond, location.abovebar, color.new(color.fuchsia, 0), size = size.tiny)
+plotshape(showPin and pinBull, "پین‌بار صعودی", shape.triangleup, location.belowbar, color.new(C_LO, 0), size = size.tiny)
+plotshape(showPin and pinBear, "پین‌بار نزولی", shape.triangledown, location.abovebar, color.new(C_HI, 0), size = size.tiny)
+barcolor(colorBars ? (cls == 1 ? color.new(color.gray, 30) : cls == 3 ? color.orange : cls == 4 ? color.fuchsia : na) : na)
+
+// ═════════════════════════════ alerts ═════════════════════════════
+bool newS = not na(pS) and pS.ok
+bool newP = not na(pP) and pP.ok
+bool newT = not na(pT) and pT.ok
+alertcondition(newS, "TREX: پیوت ساختار", "TREX: پیوت جدید در تایم ساختار")
+alertcondition(newP, "TREX: پیوت پترن", "TREX: پیوت جدید در تایم پترن")
+alertcondition(newT, "TREX: پیوت تریگر", "TREX: پیوت جدید در تایم تریگر")
+alertcondition(tlBrkDn, "TREX: شکست تریگرلاین صعودی", "TREX: تریگرلاین صعودی شکست (تریگر فروش)")
+alertcondition(tlBrkUp, "TREX: شکست تریگرلاین نزولی", "TREX: تریگرلاین نزولی شکست (تریگر خرید)")
+
+// ═════════════════════════════ info table ═════════════════════════════
+var table tb = table.new(position.top_right, 4, 8, bgcolor = color.new(color.black, 80), border_color = color.new(color.gray, 70), border_width = 1)
+if showTable and barstate.islast
+    color tc = color.white
+    table.cell(tb, 0, 0, "TREX v0.1", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 0, "ساختار", text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 0, "پترن", text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 0, "تریگر", text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 1, "تایم", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 1, f_tfName(tfS), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 1, f_tfName(tfP), text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 1, f_tfName(timeframe.period), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 2, "ATR", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 2, f_px(aS), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 2, f_px(aP), text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 2, f_px(aT), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 3, "ATR (پیپ)", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 3, f_pip(aS), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 3, f_pip(aP), text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 3, f_pip(aT), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 4, "تارگت (پیپ)", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 4, "T3 " + f_pip(tpD3), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 4, "T2 " + f_pip(tpD2), text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 4, "T1 " + f_pip(tpD1), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 5, "حداکثر استاپ", text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 5, f_pip(slCap) + " پیپ", text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 6, "کندل جاری", text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 6, f_clsName(cls) + " " + (na(pct) ? "" : str.tostring(pct, "#") + "٪"), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 7, "مدل تارگت", text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 7, tpModel, text_color = tc, text_size = size.small)
