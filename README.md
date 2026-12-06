@@ -16,6 +16,10 @@
 - فایل `booklet/full-with-images.html`: نسخه‌ی کامل قبلی با متن بلند و ۵۰۱ تصویر از PDF.
 - منبع آن `booklet/src/content.md` و `booklet/src/template.html` است و با `python3 tools/build_booklet.py` ساخته می‌شود.
 
+## اندیکاتور Pine
+
+- پوشه‌ی `pine/`: اندیکاتور TREX نسخه‌به‌نسخه. هر نسخه یک فایل جدا دارد و تغییرات و چک‌لیست تست هر نسخه در `pine/CHANGELOG.md` است.
+
 ## سایر
 
 - فایل `docs/setups-catalog.md`: فهرست ستاپ‌ها، اولویت پیاده‌سازی و سؤال‌های باز.
