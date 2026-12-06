@@ -1,0 +1,1017 @@
+//@version=6
+// TREX · Trigger Price Action (Saeed Khakestar), personal notes of Shayan Zavvarei, pages 1–117
+// v0.5: shared engine + setup 3 (breakout) only; entry on the first time back to the breakout node (default) or trigger line
+//   timeframe ladder · ATR of three timeframes · candle classes · ATR-rule pivots
+//   pivot zones · FTC · trigger lines · SL/TP helper (text model, p.103)
+indicator("TREX v0.5 · ستاپ ۳", shorttitle = "TREX v0.5", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+
+// ═════════════════════════════ inputs ═════════════════════════════
+const string G_TF  = "۱. تایم‌فریم‌ها"
+const string G_ATR = "۲. ATR و دسته‌ی کندل"
+const string G_PIV = "۳. پیوت با قاعده‌ی ATR"
+const string G_ZON = "۴. ناحیه‌ی پیوت و FTC"
+const string G_TP  = "۵. استاپ و تارگت"
+const string G_VIS = "۶. نمایش"
+
+string tfPatIn = input.timeframe("", "تایم پترن (خالی = یک پله بالاتر از چارت)", group = G_TF)
+string tfStrIn = input.timeframe("", "تایم ساختار (خالی = یک پله بالاتر از پترن)", group = G_TF)
+
+int    atrLen   = input.int(14, "طول ATR", minval = 1, group = G_ATR)
+string atrType  = input.string("RMA", "نوع میانگین ATR", options = ["RMA", "SMA", "EMA"], group = G_ATR)
+float  clsSpin  = input.float(80.0, "مرز اسپینینگ / استاندارد (٪ ATR)", group = G_ATR)
+float  clsStd   = input.float(120.0, "مرز استاندارد / لانگ‌بار (٪ ATR)", group = G_ATR)
+float  clsLong  = input.float(250.0, "مرز لانگ‌بار / اسپایک (٪ ATR)", group = G_ATR)
+float  fbShadow = input.float(20.0, "فول‌بادی: حداکثر مجموع شدوها (٪ کندل)", group = G_ATR)
+
+float pvLegAtr  = input.float(2.4, "رفت: حداقل طول لگ (× ATR)", step = 0.1, group = G_PIV)
+int   pvLegBars = input.int(3, "رفت: یا حداقل تعداد کندل", minval = 1, group = G_PIV)
+float pvRetAtr  = input.float(1.0, "برگشت: حداقل اندازه (× ATR)", step = 0.1, group = G_PIV)
+int   pvRetBars = input.int(2, "برگشت: حداکثر تعداد کندل", minval = 1, group = G_PIV)
+float pvBigAtr  = input.float(1.2, "برگشت با یک کندل بزرگ (× ATR)", step = 0.1, group = G_PIV)
+bool  pvCover   = input.bool(true, "کندل برگشتی باید کندل پیوت را بپوشاند", group = G_PIV)
+
+const string ZN_BODY = "شدو تا بدنه"
+const string ZN_FIX  = "ثابت (حداکثر پهنا)"
+string znMode  = input.string(ZN_BODY, "مرز دوم ناحیه", options = [ZN_BODY, ZN_FIX], group = G_ZON)
+float  znMax   = input.float(0.5, "حداکثر پهنای ناحیه (× ATR)", step = 0.05, group = G_ZON)
+float  znMin   = input.float(0.1, "حداقل پهنای ناحیه (× ATR)", step = 0.05, group = G_ZON)
+int    znTouch = input.int(3, "حداکثر برخورد", minval = 1, group = G_ZON)
+int    znKeep  = input.int(6, "تعداد ناحیه در هر تایم", minval = 1, maxval = 40, group = G_ZON)
+const string FTC_BOX = "میانه‌ی باکس"
+const string FTC_ATR = "کلوز ± ATR تایم پایین‌تر"
+string ftcMode = input.string(FTC_BOX, "روش FTC", options = [FTC_BOX, FTC_ATR], group = G_ZON)
+
+const string TP_TEXT = "ATR تایم منهای ATR تریگر"
+const string TP_FULL = "ATR کامل هر تایم"
+const string TP_MULT = "ضریب ATR تریگر"
+string tpModel = input.string(TP_FULL, "مدل تارگت", options = [TP_FULL, TP_TEXT, TP_MULT], group = G_TP)
+float  tpM1    = input.float(1.0, "ضریب T1", step = 0.5, group = G_TP, inline = "m")
+float  tpM2    = input.float(3.0, "T2", step = 0.5, group = G_TP, inline = "m")
+float  tpM3    = input.float(7.0, "T3", step = 0.5, group = G_TP, inline = "m")
+float  slMax   = input.float(1.0, "حداکثر استاپ (× ATR تریگر)", step = 0.1, group = G_TP)
+float  pipIn   = input.float(0.0, "اندازه‌ی پیپ (۰ = خودکار؛ طلا ۰٫۱)", minval = 0, step = 0.0001, group = G_TP)
+
+bool showS     = input.bool(true, "پیوت ساختار", group = G_VIS, inline = "s")
+bool zoneS     = input.bool(true, "ناحیه", group = G_VIS, inline = "s")
+bool showP     = input.bool(true, "پیوت پترن", group = G_VIS, inline = "p")
+bool zoneP     = input.bool(true, "ناحیه", group = G_VIS, inline = "p")
+bool showT     = input.bool(true, "پیوت تریگر", group = G_VIS, inline = "t")
+bool zoneT     = input.bool(false, "ناحیه", group = G_VIS, inline = "t")
+bool showWeak  = input.bool(false, "پیوت‌هایی که شرط ATR را ندارند (خاکستری)", group = G_VIS)
+bool showFtc   = input.bool(true, "خط FTC", group = G_VIS)
+const string TLM_SETUP = "فقط تریگرلاین ستاپ‌ها"
+const string TLM_ALL   = "همه‌ی تریگرلاین‌ها"
+const string TLM_NONE  = "هیچ‌کدام"
+string tlMode    = input.string(TLM_SETUP, "تریگرلاین", options = [TLM_SETUP, TLM_ALL, TLM_NONE], group = G_VIS)
+bool tlShow      = tlMode == TLM_ALL
+bool tlSetupShow = tlMode != TLM_NONE
+bool showSpike = input.bool(true, "علامت اسپایک", group = G_VIS)
+bool showPin   = input.bool(false, "علامت پین‌بار", group = G_VIS)
+bool colorBars = input.bool(false, "رنگ کندل بر اساس دسته", group = G_VIS)
+bool showTable = input.bool(true, "جدول اطلاعات", group = G_VIS)
+
+// ═════════════════════════════ timeframe ladder ═════════════════════════════
+// standard ladder: 1m 5m 15m 1H 4H D W M ; chart = trigger
+f_up(int sec) =>
+    sec < 60 ? "1" : sec < 300 ? "5" : sec < 900 ? "15" : sec < 3600 ? "60" : sec < 14400 ? "240" : sec < 86400 ? "1D" : sec < 604800 ? "1W" : "1M"
+
+f_tfName(string tf) =>
+    int s = timeframe.in_seconds(tf)
+    s < 3600 ? str.tostring(s / 60) + "m" : s < 86400 ? str.tostring(s / 3600) + "H" : s < 604800 ? "D" : s < 2419200 ? "W" : "M"
+
+int    secT = timeframe.in_seconds(timeframe.period)
+string tfP  = tfPatIn == "" ? f_up(secT) : tfPatIn
+string tfS  = tfStrIn == "" ? f_up(timeframe.in_seconds(tfP)) : tfStrIn
+
+// ═════════════════════════════ ATR ═════════════════════════════
+f_atr() =>
+    float tr = ta.tr(true)
+    float a1 = ta.rma(tr, atrLen)
+    float a2 = ta.sma(tr, atrLen)
+    float a3 = ta.ema(tr, atrLen)
+    atrType == "SMA" ? a2 : atrType == "EMA" ? a3 : a1
+
+f_atrPrev() =>
+    float a = f_atr()
+    a[1]
+
+// previous closed bar of each timeframe: no repainting
+float aT = f_atrPrev()
+float aP = request.security(syminfo.tickerid, tfP, f_atrPrev(), lookahead = barmerge.lookahead_on)
+float aS = request.security(syminfo.tickerid, tfS, f_atrPrev(), lookahead = barmerge.lookahead_on)
+
+// pip: gold 0.1, silver 0.01, forex 10 ticks; anything else 1 tick. Can be set by hand.
+f_pipAuto() =>
+    string t = syminfo.ticker
+    bool gold   = str.contains(t, "XAU") or str.contains(t, "GOLD")
+    bool silver = str.contains(t, "XAG") or str.contains(t, "SILVER")
+    gold ? 0.1 : silver ? 0.01 : syminfo.type == "forex" ? syminfo.mintick * 10 : syminfo.mintick
+float pip = pipIn > 0 ? pipIn : f_pipAuto()
+f_px(float x) =>
+    na(x) ? "–" : str.tostring(x, format.mintick)
+f_pip(float x) =>
+    na(x) ? "–" : str.tostring(x / pip, "#.#")
+
+// ═════════════════════════════ candle classes (p.3, p.34, p.85) ═════════════════════════════
+float rng  = high - low
+float pct  = aT > 0 ? rng / aT * 100 : na
+int   cls  = na(pct) ? 0 : pct < clsSpin ? 1 : pct <= clsStd ? 2 : pct <= clsLong ? 3 : 4
+float body = math.abs(close - open)
+float upSh = high - math.max(open, close)
+float dnSh = math.min(open, close) - low
+bool  fullBody = rng > 0 and upSh + dnSh <= rng * fbShadow / 100
+bool  pinBull  = rng > 0 and math.min(open, close) >= low + rng * 0.75 and dnSh >= 2.5 * math.max(body, syminfo.mintick) and upSh <= rng * 0.10
+bool  pinBear  = rng > 0 and math.max(open, close) <= high - rng * 0.75 and upSh >= 2.5 * math.max(body, syminfo.mintick) and dnSh <= rng * 0.10
+
+f_clsName(int c) =>
+    c == 1 ? "اسپینینگ" : c == 2 ? "استاندارد" : c == 3 ? "لانگ‌بار" : c == 4 ? "اسپایک" : "–"
+
+// ═════════════════════════════ ATR-rule pivots (p.4–5, 79–80) ═════════════════════════════
+// One zigzag per timeframe (trigger, pattern, structure). Each level reads its own candles:
+// the candle of that timeframe is rebuilt from chart bars, so shadow, body, cover and FTC
+// come from the D / 4H candle itself, not from the chart bar.
+// A swing flips when price returns pvRetAtr × ATR from the extreme. The pivot is "ok" only if
+//   leg   : ≥ pvLegAtr × ATR, or ≥ pvLegBars candles of that timeframe
+//   speed : the return took ≤ pvRetBars candles of that timeframe, or one candle ≥ pvBigAtr × ATR
+//   cover : a later candle closed beyond the far end of the pivot candle (if pvCover is on)
+
+// running candle of timeframe tf, built from chart bars
+f_htf(string tf) =>
+    var int   idx = 0
+    var float o   = na
+    var float h   = na
+    var float l   = na
+    if timeframe.change(tf) or na(o)
+        idx := idx + 1
+        o   := open
+        h   := high
+        l   := low
+    else
+        h := math.max(h, high)
+        l := math.min(l, low)
+    [idx, o, h, l, close]
+
+type Piv
+    float price
+    int   bar
+    int   dir       // 1 = high pivot, -1 = low pivot
+    bool  ok = false
+    float bodyEdge
+    float ftc
+    int   ftcBar
+    float legAtr
+    int   nRet
+    bool  legOK = false
+    bool  fast = false
+    bool  cov = false
+
+type ZZ
+    int   lvl
+    int   dir = 0
+    float ext
+    int   extBar
+    int   extIdx
+    float extOpp
+    float extBody
+    float startPrice
+    int   startIdx
+    int   coverIdx
+    int   coverBar
+    float coverClose
+    float coverEnd
+
+method step(ZZ z, float thr, float lowAtr, int idx, float hO, float hH, float hL, float hC) =>
+    Piv res = na
+    if not na(thr) and thr > 0 and not na(hO)
+        if z.dir == 0
+            z.dir        := hC >= hO ? 1 : -1
+            z.ext        := z.dir == 1 ? high : low
+            z.extBar     := bar_index
+            z.extIdx     := idx
+            z.extOpp     := z.dir == 1 ? hL : hH
+            z.extBody    := z.dir == 1 ? math.max(hO, hC) : math.min(hO, hC)
+            z.startPrice := z.dir == 1 ? low : high
+            z.startIdx   := idx
+        else
+            float s    = z.dir
+            float far  = s == 1 ? high : low
+            float back = s == 1 ? low : high
+            if (far - z.ext) * s >= 0
+                z.ext      := far
+                z.extBar   := bar_index
+                z.extIdx   := idx
+                z.coverIdx := na
+            // the pivot candle (and later the cover candle) keep growing until their timeframe closes
+            if idx == z.extIdx
+                z.extOpp  := s == 1 ? hL : hH
+                z.extBody := s == 1 ? math.max(hO, hC) : math.min(hO, hC)
+            if not na(z.coverIdx) and idx == z.coverIdx
+                z.coverClose := hC
+                z.coverEnd   := s == 1 ? hL : hH
+            if na(z.coverIdx) and idx > z.extIdx and (z.extOpp - close) * s > 0
+                z.coverIdx   := idx
+                z.coverBar   := bar_index
+                z.coverClose := hC
+                z.coverEnd   := s == 1 ? hL : hH
+            float ret = (z.ext - back) * s
+            if bar_index > z.extBar and ret >= pvRetAtr * thr
+                int   nRet  = idx - z.extIdx
+                bool  bigC  = hH - hL >= pvBigAtr * thr and (hO - hC) * s > 0
+                bool  fast  = nRet <= pvRetBars or bigC
+                float leg   = (z.ext - z.startPrice) * s
+                bool  legOK = leg >= pvLegAtr * thr or z.extIdx - z.startIdx >= pvLegBars
+                bool  cov   = not na(z.coverIdx)
+                bool  ok    = legOK and fast and (cov or not pvCover)
+                float cEnd  = cov ? z.coverEnd : (s == 1 ? hL : hH)
+                float cCls  = cov ? z.coverClose : hC
+                int   cBar  = cov ? z.coverBar : bar_index
+                float ftc1  = (z.ext + cEnd) / 2
+                float ftc2  = na(lowAtr) ? ftc1 : cCls + s * lowAtr
+                ftc2       := s == 1 ? math.min(ftc2, z.ext) : math.max(ftc2, z.ext)
+                float ftc   = ftcMode == FTC_BOX ? ftc1 : ftc2
+                res := Piv.new(z.ext, z.extBar, int(s), ok, z.extBody, ftc, cBar, leg / thr, nRet, legOK, fast, cov)
+                // flip: start looking for the opposite extreme
+                z.startPrice := z.ext
+                z.startIdx   := z.extIdx
+                z.dir        := -z.dir
+                z.ext        := back
+                z.extBar     := bar_index
+                z.extIdx     := idx
+                z.extOpp     := s == 1 ? hH : hL
+                z.extBody    := s == 1 ? math.min(hO, hC) : math.max(hO, hC)
+                z.coverIdx   := na
+    res
+
+[iS, oS, hS, lS, cS] = f_htf(tfS)
+[iP, oP, hP, lP, cP] = f_htf(tfP)
+
+var ZZ zS = ZZ.new(lvl = 2)
+var ZZ zP = ZZ.new(lvl = 1)
+var ZZ zT = ZZ.new(lvl = 0)
+
+Piv pS = zS.step(aS, aP, iS, oS, hS, lS, cS)
+Piv pP = zP.step(aP, aT, iP, oP, hP, lP, cP)
+Piv pT = zT.step(aT, na, bar_index, open, high, low, close)
+
+// ═════════════════════════════ pivot zones (p.5–8) ═════════════════════════════
+type Zone
+    box    bx
+    line   mid
+    line   ftcLn
+    label  ftcLb
+    int    dir
+    float  top
+    float  bot
+    bool   active = true
+    int    touches = 0
+    bool   inside = true
+    string tag
+
+var array<Zone> zonesS = array.new<Zone>()
+var array<Zone> zonesP = array.new<Zone>()
+var array<Zone> zonesT = array.new<Zone>()
+
+color C_HI = #d9534f
+color C_LO = #1f9d8b
+
+f_manage(array<Zone> arr) =>
+    for z in arr
+        if z.active
+            bool broken = z.dir == 1 ? close > z.top : close < z.bot
+            bool inNow  = high >= z.bot and low <= z.top
+            if inNow and not z.inside
+                z.touches := z.touches + 1
+                z.bx.set_text(z.tag + " " + str.tostring(z.touches))
+                if z.touches >= znTouch
+                    z.bx.set_border_style(line.style_dashed)
+            z.inside := inNow
+            z.bx.set_right(bar_index)
+            z.mid.set_x2(bar_index)
+            if not na(z.ftcLn)
+                z.ftcLn.set_x2(bar_index)
+            if broken
+                z.active := false
+                z.bx.set_text(z.tag + " " + str.tostring(z.touches) + " · شکسته")
+                z.bx.set_bgcolor(color.new(color.gray, 92))
+                z.bx.set_border_color(color.new(color.gray, 70))
+    true
+
+f_newZone(Piv p, string tag, float a, int transp, array<Zone> arr) =>
+    float w   = znMode == ZN_FIX ? znMax * a : math.min(math.max(math.abs(p.price - p.bodyEdge), znMin * a), znMax * a)
+    float top = p.dir == 1 ? p.price : p.price + w
+    float bot = p.dir == 1 ? p.price - w : p.price
+    color c   = p.dir == 1 ? C_HI : C_LO
+    box   b   = box.new(p.bar, top, bar_index, bot, border_color = color.new(c, 40), bgcolor = color.new(c, transp), text = tag, text_size = size.tiny, text_color = color.new(c, 10), text_halign = text.align_right, text_valign = p.dir == 1 ? text.align_top : text.align_bottom)
+    line  m   = line.new(p.bar, (top + bot) / 2, bar_index, (top + bot) / 2, color = color.new(c, 50), style = line.style_dotted)
+    line  f   = showFtc ? line.new(p.ftcBar, p.ftc, bar_index, p.ftc, color = color.new(c, 0), style = line.style_dashed) : na
+    label fl  = showFtc ? label.new(p.ftcBar, p.ftc, "FTC", style = label.style_none, textcolor = color.new(c, 0), size = size.tiny) : na
+    arr.push(Zone.new(b, m, f, fl, p.dir, top, bot, true, 0, true, tag))
+    if arr.size() > znKeep
+        Zone old = arr.shift()
+        old.bx.delete()
+        old.mid.delete()
+        if not na(old.ftcLn)
+            old.ftcLn.delete()
+        if not na(old.ftcLb)
+            old.ftcLb.delete()
+    true
+
+f_drawPiv(Piv p, string tag, string name, bool show, bool zoneOn, float a, int transp, array<Zone> arr) =>
+    if not na(p)
+        color c = p.dir == 1 ? C_HI : C_LO
+        string tip = name + (p.dir == 1 ? " · سقف" : " · کف") + "\nرفت: " + str.tostring(p.legAtr, "#.#") + " ATR " + (p.legOK ? "✓" : "✗") + "\nبرگشت: " + str.tostring(p.nRet) + " کندل " + (p.fast ? "✓" : "✗") + "\nپوشش کندل پیوت: " + (p.cov ? "✓" : "✗") + "\n" + (p.ok ? "پیوت معتبر" : "پیوت معتبر نیست")
+        if p.ok
+            if show
+                label.new(p.bar, p.price, tag, style = p.dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(c, tag == "T" ? 60 : 0), textcolor = color.white, size = size.tiny, tooltip = tip)
+            if zoneOn
+                f_newZone(p, tag, a, transp, arr)
+        else if show and showWeak
+            label.new(p.bar, p.price, "", style = label.style_circle, color = color.new(color.gray, 40), size = size.tiny, tooltip = tip)
+    true
+
+f_manage(zonesS)
+f_manage(zonesP)
+f_manage(zonesT)
+f_drawPiv(pS, "S", "پیوت ساختار", showS, zoneS, aS, 75, zonesS)
+f_drawPiv(pP, "P", "پیوت پترن", showP, zoneP, aP, 85, zonesP)
+f_drawPiv(pT, "T", "پیوت تریگر", showT, zoneT, aT, 90, zonesT)
+
+// ═════════════════════════════ trigger lines (p.15, 98) ═════════════════════════════
+// Rising line: low of the older minor low (shadow) → body of the newer minor low (steepest slope).
+// Falling line: high of the older minor high → body of the newer minor high.
+// A close through the line = trigger (entry setup only, not a reason for the move).
+type TL
+    line  ln
+    int   x1
+    float y1
+    float slope
+    int   dir       // 1 = rising support (break = sell trigger), -1 = falling resistance (break = buy trigger)
+    bool  active = true
+    int   xb        // bar of the newer anchor (the minor pivot the stop swing is measured from)
+
+var TL  tlUp = na
+var TL  tlDn = na
+var Piv lastLowT  = na
+var Piv lastHighT = na
+
+f_tl(TL t) =>
+    bool brk = false
+    if not na(t)
+        if t.active
+            float y = t.y1 + t.slope * (bar_index - t.x1)
+            t.ln.set_xy2(bar_index, y)
+            if (t.dir == 1 and close < y) or (t.dir == -1 and close > y)
+                t.active := false
+                brk := true
+    brk
+
+bool tlBrkDn = f_tl(tlUp)   // rising line broken down → sell trigger
+bool tlBrkUp = f_tl(tlDn)   // falling line broken up → buy trigger
+// the lines that just broke (kept before a new line replaces them on this bar)
+int   tlUpX1 = not na(tlUp) ? tlUp.x1 : na
+float tlUpY1 = not na(tlUp) ? tlUp.y1 : na
+float tlUpSl = not na(tlUp) ? tlUp.slope : na
+int   tlDnX1 = not na(tlDn) ? tlDn.x1 : na
+int   tlUpXb = not na(tlUp) ? tlUp.xb : na
+int   tlDnXb = not na(tlDn) ? tlDn.xb : na
+float tlDnY1 = not na(tlDn) ? tlDn.y1 : na
+float tlDnSl = not na(tlDn) ? tlDn.slope : na
+if tlBrkDn and tlShow
+    label.new(bar_index, high, "TL▼", style = label.style_label_down, color = color.new(C_HI, 20), textcolor = color.white, size = size.tiny)
+if tlBrkUp and tlShow
+    label.new(bar_index, low, "TL▲", style = label.style_label_up, color = color.new(C_LO, 20), textcolor = color.white, size = size.tiny)
+
+f_newTL(Piv older, Piv newer, int dir) =>
+    TL t = na
+    if newer.bar > older.bar
+        float y2 = newer.bodyEdge
+        float sl = (y2 - older.price) / (newer.bar - older.bar)
+        if (dir == 1 and sl > 0) or (dir == -1 and sl < 0)
+            float yNow = older.price + sl * (bar_index - older.bar)
+            line l = line.new(older.bar, older.price, bar_index, yNow, color = tlShow ? color.new(dir == 1 ? C_LO : C_HI, 0) : color(na), width = 2)
+            t := TL.new(l, older.bar, older.price, sl, dir, true, newer.bar)
+    t
+
+if not na(pT)
+    if pT.dir == -1
+        if not na(lastLowT)
+            TL nt = f_newTL(lastLowT, pT, 1)
+            if not na(nt)
+                if not na(tlUp)
+                    if tlUp.active
+                        tlUp.ln.delete()
+                tlUp := nt
+        lastLowT := pT
+    else
+        if not na(lastHighT)
+            TL nt = f_newTL(lastHighT, pT, -1)
+            if not na(nt)
+                if not na(tlDn)
+                    if tlDn.active
+                        tlDn.ln.delete()
+                tlDn := nt
+        lastHighT := pT
+
+// ═════════════════════════════ SL / TP helper (p.24, p.103) ═════════════════════════════
+// text model:  T1 = ATR trigger · T2 = ATR pattern − ATR trigger · T3 = ATR structure − ATR trigger
+// multiplier model: T1..T3 = m1..m3 × ATR trigger
+// stop never wider than slMax × ATR trigger. Targets measured from entry.
+// full model: T1..T3 = ATR trigger, ATR pattern, ATR structure, all from entry
+float tpD1 = tpModel == TP_MULT ? tpM1 * aT : aT
+float tpD2 = tpModel == TP_MULT ? tpM2 * aT : tpModel == TP_FULL ? aP : aP - aT
+float tpD3 = tpModel == TP_MULT ? tpM3 * aT : tpModel == TP_FULL ? aS : aS - aT
+float slCap = slMax * aT
+
+// used by the setups from v0.2 on: dir 1 = long, -1 = short
+f_levels(float entry, float rawStop, int dir) =>
+    float stopDist = math.min(math.abs(entry - rawStop), slCap)
+    [entry - dir * stopDist, entry + dir * tpD1, entry + dir * tpD2, entry + dir * tpD3]
+
+// ═════════════════════════════ candle marks ═════════════════════════════
+plotshape(showSpike and cls == 4, "اسپایک", shape.diamond, location.abovebar, color.new(color.fuchsia, 0), size = size.tiny)
+plotshape(showPin and pinBull, "پین‌بار صعودی", shape.triangleup, location.belowbar, color.new(C_LO, 0), size = size.tiny)
+plotshape(showPin and pinBear, "پین‌بار نزولی", shape.triangledown, location.abovebar, color.new(C_HI, 0), size = size.tiny)
+barcolor(colorBars ? (cls == 1 ? color.new(color.gray, 30) : cls == 3 ? color.orange : cls == 4 ? color.fuchsia : na) : na)
+
+// ═════════════════════════════ alerts ═════════════════════════════
+bool newS = not na(pS) and pS.ok
+bool newP = not na(pP) and pP.ok
+bool newT = not na(pT) and pT.ok
+alertcondition(newS, "TREX: پیوت ساختار", "TREX: پیوت جدید در تایم ساختار")
+alertcondition(newP, "TREX: پیوت پترن", "TREX: پیوت جدید در تایم پترن")
+alertcondition(newT, "TREX: پیوت تریگر", "TREX: پیوت جدید در تایم تریگر")
+alertcondition(tlBrkDn, "TREX: شکست تریگرلاین صعودی", "TREX: تریگرلاین صعودی شکست (تریگر فروش)")
+alertcondition(tlBrkUp, "TREX: شکست تریگرلاین نزولی", "TREX: تریگرلاین نزولی شکست (تریگر خرید)")
+
+// ═════════════════════════════ shared: targets, result statistics ═════════════════════════════
+const string G_RES  = "۷. تارگت و آمار نتیجه"
+const string TG_ENG = "همان مدل تارگت گروه ۵"
+const string TG_R   = "ضریبی از ریسک (R)"
+const string EX_T1  = "خروج کامل در T1"
+const string EX_T2  = "خروج کامل در T2"
+const string EX_T3  = "خروج کامل در T3"
+const string EX_3   = "یک‌سوم در هر تارگت، سربه‌سر بعد از T1"
+string tgMode  = input.string(TG_ENG, "تارگت‌ها", options = [TG_ENG, TG_R], group = G_RES)
+float  tgR1    = input.float(1.0, "R برای T1", step = 0.5, group = G_RES, inline = "r")
+float  tgR2    = input.float(2.0, "T2", step = 0.5, group = G_RES, inline = "r")
+float  tgR3    = input.float(3.0, "T3", step = 0.5, group = G_RES, inline = "r")
+float  minStop = input.float(0.3, "حداقل استاپ (× ATR تریگر)", minval = 0, step = 0.05, group = G_RES, tooltip = "ستاپ‌هایی که استاپشان از این کوچک‌تر است رد می‌شوند، چون اسپرد و نویز بخش بزرگی از ریسک را می‌خورد. ۰ یعنی بدون حداقل.")
+bool   noOpp   = input.bool(false, "سیگنال خلاف جهت معامله‌ی باز نده", group = G_RES)
+int    trLen   = input.int(20, "طول خطوط معامله (کندل)", minval = 3, maxval = 400, group = G_RES)
+string exMode  = input.string(EX_T1, "روش خروج برای محاسبه‌ی R", options = [EX_T1, EX_T2, EX_T3, EX_3], group = G_RES, tooltip = "فقط روی آمار جدول اثر دارد. خطوط و برچسب‌های T1 تا T3 همیشه رسم می‌شوند.")
+float  costPip = input.float(2.0, "هزینه‌ی هر معامله (پیپ؛ اسپرد و کمیسیون)", minval = 0, step = 0.1, group = G_RES, tooltip = "از نتیجه‌ی هر معامله کم می‌شود. طلا: یک پیپ = ۰٫۱ دلار.")
+
+// ═════════════════════════════ setup 3: breakout (p.32–46, 77, 100) ═════════════════════════════
+// 1. levels: qualified pivots of the structure timeframe (optionally also pattern)
+// 2. breakout candle = a closed candle of the level's own timeframe that closes beyond the level and passes the
+//    breakout package (p.34): same colour as the break, range ≥ s3Range × ATR of that timeframe, shadows ≤ s3Shadow %
+//    of the range, close ≥ s3Dist × ATR trigger beyond the level ("one TH" — TH is read as ATR trigger),
+//    optional: the shadow on the side opposite to the break is the larger one
+//    any close beyond the level consumes it; a weak break gives no setup
+// 3. package complete: price breaks the far end (high for a buy) of the breakout candle (p.35)
+//    before that, a close back through the level cancels (optional)
+// 4. mission over (p.38): price reaches the next level of the same timeframe before entry → no trade
+// 5. pullback depth from the extreme after the package: ≤ ATR trigger FTR, ≤ ATR pattern ETR, ≤ ATR structure CTR;
+//    deeper → CBO/OTR, cancelled (p.41–45). For pattern levels the bounds shift one step down.
+// 6a. entry "node, first time back" (default, p.39–46): after the pullback, price closes beyond the pre-pullback
+//     extreme again (momentum after the base) → the node is confirmed. Limit order at the node end ± 1 ATR trigger
+//     ("easy method", p.44), never beyond the node's start; stop at the node end (+ buffer). Risk ≤ 1 ATR trigger.
+//     A candle that only wicks through the extreme keeps the base. Targets are frozen at confirmation (R targets use
+//     the risk at fill). In the filling candle: fill → stop check. The order expires after s3ExpNode candles of the
+//     level timeframe (no alert on expiry).
+// 6b. entry "trigger line" (p.100): close through the trigger line that formed after the package, during the
+//     pullback; stop beyond the end of the pullback node [interpretation], the minor swing, or 1 ATR trigger; max slMax.
+//     The trigger line needs two trigger-timeframe pivots, each confirmed by a ~1 ATR return, so with this entry the
+//     pullback is always deeper than 1 ATR trigger: FTR cannot occur.
+// 7. one trade per breakout (first time back, p.40); the setup expires after s3Expire candles of the level timeframe
+const string G_S3   = "۸. ستاپ ۳: شکست"
+const string LV_S   = "فقط پیوت ساختار"
+const string LV_SP  = "پیوت ساختار و پترن"
+const string TY_ALL = "FTR و ETR و CTR"
+const string TY_FE  = "فقط FTR و ETR"
+const string E3_NODE  = "لیمیت روی گره در اولین برگشت (FTB)"
+const string E3_TL    = "شکست تریگرلاین در پولبک"
+const string S3_NODE  = "پشت انتهای گره‌ی پولبک"
+const string S3_SWING = "سوینگ مینور قبل از شکست تریگرلاین"
+const string S3_ATR   = "یک ATR تریگر از ورود"
+const string TW_SKIP  = "ستاپ رد شود"
+const string TW_CAP   = "استاپ به حداکثر محدود شود"
+bool   s3On     = input.bool(true, "فعال", group = G_S3)
+string s3Entry  = input.string(E3_NODE, "روش ورود", options = [E3_NODE, E3_TL], group = G_S3, tooltip = "لیمیت روی گره: بعد از پولبک، وقتی قیمت دوباره آن طرف سقف قبلی بسته شد، گره تأیید می‌شود. سفارش لیمیت یک ATR تریگر جلوتر از انتهای گره گذاشته می‌شود و استاپ پشت انتهای گره است.\nشکست تریگرلاین: ورود در خود پولبک، با بسته شدن کندل آن طرف تریگرلاین.")
+string s3Lv     = input.string(LV_SP, "سطح‌ها", options = [LV_SP, LV_S], group = G_S3, tooltip = "سطح ساختار در کندل تایم ساختار و سطح پترن در کندل تایم پترن بررسی می‌شود.")
+float  s3Range  = input.float(0.8, "کندل شکست: حداقل طول (× ATR تایم سطح)", minval = 0, step = 0.1, group = G_S3)
+float  s3Shadow = input.float(40, "کندل شکست: حداکثر مجموع شدوها (٪ طول کندل)", minval = 0, maxval = 100, step = 5, group = G_S3)
+float  s3Dist   = input.float(1.0, "کندل شکست: فاصله‌ی کلوز از سطح (× ATR تریگر)", minval = 0, step = 0.1, group = G_S3)
+bool   s3ShOpp  = input.bool(true, "کندل شکست: شدوی بزرگ‌تر خلاف جهت شکست", group = G_S3)
+bool   s3PkClose = input.bool(true, "ابطال با کلوز برگشتی آن طرف سطح، قبل از کامل شدن پکیج", group = G_S3)
+bool   s3Miss   = input.bool(true, "ماموریت تمام: رسیدن به سطح هم‌تایم بعدی قبل از ورود", group = G_S3)
+string s3Types  = input.string(TY_ALL, "نوع گره‌ی مجاز", options = [TY_ALL, TY_FE], group = G_S3, tooltip = "با ورود از شکست تریگرلاین، پولبک همیشه از یک ATR تریگر عمیق‌تر است (تریگرلاین بعد از دو پیوت تایم تریگر ساخته می‌شود)، پس گره‌ی FTR فقط در ورود لیمیت روی گره پیش می‌آید.")
+int    s3Expire = input.int(10, "انقضا تا تشکیل گره یا ورود (کندل تایم سطح)", minval = 1, group = G_S3)
+bool   s3Marks  = input.bool(true, "نمایش شکست‌ها (✓ معتبر، ✗ ضعیف)", group = G_S3)
+float  s3NodeMin = input.float(0.5, "لیمیت روی گره: حداقل عمق گره (× ATR تریگر)", minval = 0, step = 0.1, group = G_S3, tooltip = "پولبک کوچک‌تر از این، گره حساب نمی‌شود.")
+bool   s3MomCl  = input.bool(true, "لیمیت روی گره: تأیید با کلوز آن طرف سقف قبل از پولبک", group = G_S3, tooltip = "خاموش: لمس سقف قبلی کافی است.")
+float  s3NodeBuf = input.float(0.0, "لیمیت روی گره: فاصله‌ی استاپ از انتهای گره (× ATR تریگر)", minval = 0, step = 0.05, group = G_S3)
+int    s3ExpNode = input.int(10, "لیمیت روی گره: انقضای سفارش (کندل تایم سطح)", minval = 1, group = G_S3)
+bool   s3Pend   = input.bool(true, "لیمیت روی گره: نمایش سفارش در انتظار", group = G_S3)
+string s3Stop   = input.string(S3_NODE, "تریگرلاین: محل استاپ", options = [S3_NODE, S3_SWING, S3_ATR], group = G_S3)
+float  s3Buf    = input.float(0.0, "تریگرلاین: فاصله‌ی اضافه‌ی استاپ (× ATR تریگر)", minval = 0, step = 0.05, group = G_S3)
+string s3Wide   = input.string(TW_SKIP, "تریگرلاین: اگر استاپ از حداکثر بزرگ‌تر بود", options = [TW_SKIP, TW_CAP], group = G_S3)
+
+// ═════════════════════════════ shared trade machinery ═════════════════════════════
+type Trade
+    int   dir
+    int   bar
+    float entry
+    float sl
+    float t1
+    float t2
+    float t3
+    float risk
+    int   reached = 0
+    bool  open = true
+    float pnl = 0.0   // realised R under the exit policy
+    float rem = 1.0   // position fraction still open for the exit policy
+    bool  fin = false // counted in the R statistics
+
+var array<Trade> trades = array.new<Trade>()
+var int   stN    = 0
+var int   stT1   = 0
+var int   stT2   = 0
+var int   stT3   = 0
+var int   stSL   = 0
+var int   stDone = 0
+var float stR    = 0.0
+var int lastLongBar  = -1
+var int lastShortBar = -1
+int    exitK  = exMode == EX_T1 ? 1 : exMode == EX_T2 ? 2 : exMode == EX_T3 ? 3 : 0
+float  costPx = costPip * pip
+color  C_ENT  = #2962ff
+
+// target distances for an entry with the given risk
+f_tp(float risk) =>
+    float d1 = tpD1
+    float d2 = tpD2
+    float d3 = tpD3
+    if tgMode == TG_R
+        d1 := tgR1 * risk
+        d2 := tgR2 * risk
+        d3 := tgR3 * risk
+    [d1, d2, d3]
+
+// is there an open trade against this direction
+f_oppOpen(array<Trade> ts, int dir) =>
+    bool f = false
+    for t in ts
+        if t.open and t.dir == -dir
+            f := true
+    f
+
+// entry, stop and target lines with price labels, plus the signal label
+f_drawTrade(Trade t, string tag, string tip) =>
+    int x2 = bar_index + trLen
+    line.new(bar_index, t.entry, x2, t.entry, color = C_ENT, width = 2)
+    line.new(bar_index, t.sl, x2, t.sl, color = C_HI, width = 2)
+    line.new(bar_index, t.t1, x2, t.t1, color = color.new(C_LO, 0))
+    line.new(bar_index, t.t2, x2, t.t2, color = color.new(C_LO, 25))
+    line.new(bar_index, t.t3, x2, t.t3, color = color.new(C_LO, 50))
+    label.new(x2, t.entry, "ورود " + f_px(t.entry), style = label.style_label_left, color = color.new(C_ENT, 20), textcolor = color.white, size = size.tiny)
+    label.new(x2, t.sl, "استاپ " + f_px(t.sl), style = label.style_label_left, color = color.new(C_HI, 20), textcolor = color.white, size = size.tiny)
+    label.new(x2, t.t1, "T1 " + f_px(t.t1), style = label.style_label_left, color = color.new(C_LO, 20), textcolor = color.white, size = size.tiny)
+    label.new(x2, t.t2, "T2 " + f_px(t.t2), style = label.style_label_left, color = color.new(C_LO, 35), textcolor = color.white, size = size.tiny)
+    label.new(x2, t.t3, "T3 " + f_px(t.t3), style = label.style_label_left, color = color.new(C_LO, 50), textcolor = color.white, size = size.tiny)
+    label.new(bar_index, t.dir == 1 ? low : high, tag + (t.dir == 1 ? " ▲" : " ▼"), style = t.dir == 1 ? label.style_label_up : label.style_label_down, color = t.dir == 1 ? C_LO : C_HI, textcolor = color.white, size = size.small, tooltip = tip)
+    true
+
+// common tooltip lines of a trade
+f_tradeTip(Trade t) =>
+    "ورود: " + f_px(t.entry) + "\nاستاپ: " + f_px(t.sl) + " (" + f_pip(t.risk) + " پیپ، " + str.tostring(t.risk / aT, "#.##") + " ATR تریگر)" + "\nT1 / T2 / T3: " + f_pip(math.abs(t.t1 - t.entry)) + " / " + f_pip(math.abs(t.t2 - t.entry)) + " / " + f_pip(math.abs(t.t3 - t.entry)) + " پیپ" + "\nسود به ضرر T1 / T2 / T3: " + str.tostring(math.abs(t.t1 - t.entry) / t.risk, "#.#") + " / " + str.tostring(math.abs(t.t2 - t.entry) / t.risk, "#.#") + " / " + str.tostring(math.abs(t.t3 - t.entry) / t.risk, "#.#")
+
+f_msg(Trade t, string name) =>
+    syminfo.ticker + " · " + name + " · " + (t.dir == 1 ? "خرید" : "فروش") + " · ورود " + f_px(t.entry) + " · استاپ " + f_px(t.sl) + " · T1 " + f_px(t.t1) + " · T2 " + f_px(t.t2) + " · T3 " + f_px(t.t3)
+
+// open trades: stop first (conservative when stop and target are hit in the same candle)
+for t in trades
+    if t.open and bar_index > t.bar
+        bool hitSL = t.dir == -1 ? high >= t.sl : low <= t.sl
+        if hitSL
+            t.open := false
+            if t.reached == 0
+                stSL += 1
+            if not t.fin
+                t.pnl := t.pnl + t.rem * (t.sl - t.entry) * t.dir / t.risk
+                t.rem := 0.0
+                t.fin := true
+                stDone += 1
+                stR += t.pnl - costPx / t.risk
+            bool be = t.sl == t.entry
+            label.new(bar_index, t.sl, be ? "سربه‌سر" : "SL", style = t.dir == -1 ? label.style_label_down : label.style_label_up, color = be ? color.new(color.gray, 30) : color.new(C_HI, 30), textcolor = color.white, size = size.tiny)
+        else
+            float best = t.dir == 1 ? high : low
+            int r = (best - t.t3) * t.dir >= 0 ? 3 : (best - t.t2) * t.dir >= 0 ? 2 : (best - t.t1) * t.dir >= 0 ? 1 : 0
+            if r > t.reached
+                for q = t.reached + 1 to r
+                    if q == 1
+                        stT1 += 1
+                    if q == 2
+                        stT2 += 1
+                    if q == 3
+                        stT3 += 1
+                    if not t.fin
+                        float rq = ((q == 1 ? t.t1 : q == 2 ? t.t2 : t.t3) - t.entry) * t.dir / t.risk
+                        if exitK == q
+                            t.pnl := t.pnl + t.rem * rq
+                            t.rem := 0.0
+                        if exitK == 0
+                            t.pnl := t.pnl + rq / 3
+                            t.rem := t.rem - 1.0 / 3
+                            if q == 1
+                                t.sl := t.entry
+                        if t.rem < 0.001
+                            t.fin := true
+                            stDone += 1
+                            stR += t.pnl - costPx / t.risk
+                t.reached := r
+                label.new(bar_index, r == 3 ? t.t3 : r == 2 ? t.t2 : t.t1, "T" + str.tostring(r), style = t.dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(C_LO, 30), textcolor = color.white, size = size.tiny)
+                if r == 3
+                    t.open := false
+while trades.size() > 80
+    trades.shift()
+
+// ═════════════════════════════ setup 3 engine ═════════════════════════════
+type Lvl
+    float price
+    int   dir       // 1 = high pivot (resistance, broken upward → buy), -1 = low pivot
+    int   lvl       // 2 = structure, 1 = pattern
+    int   bar
+    int   born
+    bool  active = true
+
+type Brk
+    int   dir
+    int   lvl
+    float level
+    int   lvBar
+    float bx        // far end of the breakout candle (high for a buy)
+    int   start     // candle index of the level's timeframe at the break
+    int   born
+    float nxt       // next level of the same timeframe in the break direction
+    float b0        // pullback bounds: FTR / ETR / CTR
+    float b1
+    float b2
+    int   state = 0 // 0 waiting for the package, 1 pullback, 5 node confirmed (limit resting), 2 traded, 3 cancelled, 4 expired
+    float ext
+    float pb
+    int   done
+    string ty       // node mode: node type at confirmation
+    float depth
+    float entry
+    float stop
+    int   nStart    // candle index of the level's timeframe at node confirmation
+    int   nBar
+    float d1        // node mode: target distances frozen at confirmation (shown in the pending order)
+    float d2
+    float d3
+    line  pl
+    line  ps
+    label lb
+
+var array<Lvl> lvls = array.new<Lvl>()
+var array<Brk> brks = array.new<Brk>()
+var int s3Brk  = 0
+var int s3Ok   = 0
+var int s3Pkg  = 0
+var int s3MissN = 0
+var int s3Cbo  = 0
+var int s3Exp  = 0
+var int s3Node = 0
+var int s3Trig = 0
+var int s3Rej  = 0
+var int s3Small = 0
+var int s3FTR = 0
+var int s3ETR = 0
+var int s3CTR = 0
+bool   s3Long  = false
+bool   s3Short = false
+bool   s3PendL = false
+bool   s3PendS = false
+string s3Msg   = ""
+bool   isNode  = s3Entry == E3_NODE
+
+f_dropPend(Brk c) =>
+    if not na(c.pl)
+        line.delete(c.pl)
+        line.delete(c.ps)
+        label.delete(c.lb)
+    true
+
+// closed candle of the structure / pattern timeframe (known on the first chart bar of the next one)
+bool  sClosed = iS != iS[1]
+bool  pClosed = iP != iP[1]
+float sO1 = oS[1]
+float sH1 = hS[1]
+float sL1 = lS[1]
+float pO1 = oP[1]
+float pH1 = hP[1]
+float pL1 = lP[1]
+float c1  = close[1]
+
+f_ck(bool b) =>
+    b ? "✓" : "✗"
+
+if s3On and newS
+    lvls.push(Lvl.new(pS.price, pS.dir, 2, pS.bar, bar_index))
+if s3On and newP and s3Lv == LV_SP
+    lvls.push(Lvl.new(pP.price, pP.dir, 1, pP.bar, bar_index))
+while lvls.size() > 40
+    lvls.shift()
+
+if s3On and (sClosed or pClosed) and bar_index > 0
+    for L in lvls
+        bool his = L.lvl == 2 ? sClosed : pClosed
+        if L.active and his and L.born < bar_index
+            int s = L.dir
+            if (c1 - L.price) * s > 0
+                L.active := false
+                s3Brk := s3Brk + 1
+                float kO   = L.lvl == 2 ? sO1 : pO1
+                float kH   = L.lvl == 2 ? sH1 : pH1
+                float kL   = L.lvl == 2 ? sL1 : pL1
+                float aL   = L.lvl == 2 ? aS : aP
+                float kRng = kH - kL
+                float kSh  = kRng > 0 ? 1 - math.abs(c1 - kO) / kRng : 1.0
+                float shF  = s == 1 ? kH - math.max(kO, c1) : math.min(kO, c1) - kL
+                float shB  = s == 1 ? math.min(kO, c1) - kL : kH - math.max(kO, c1)
+                bool  okCol = (c1 - kO) * s > 0
+                bool  okRng = kRng >= s3Range * aL
+                bool  okSh  = kSh * 100 <= s3Shadow
+                bool  okDst = (c1 - L.price) * s >= s3Dist * aT
+                bool  okOpp = not s3ShOpp or shF <= shB
+                bool  ok    = okCol and okRng and okSh and okDst and okOpp
+                string tfN  = L.lvl == 2 ? "ساختار" : "پترن"
+                if s3Marks
+                    string tip = "شکست سطح " + tfN + " " + f_px(L.price) + "\n" + f_ck(okCol) + " رنگ کندل هم‌جهت شکست" + "\n" + f_ck(okRng) + " طول کندل " + str.tostring(kRng / aL, "#.##") + " ATR (حداقل " + str.tostring(s3Range, "#.##") + ")" + "\n" + f_ck(okSh) + " شدوها " + str.tostring(kSh * 100, "#") + "٪ (حداکثر " + str.tostring(s3Shadow, "#") + "٪)" + "\n" + f_ck(okDst) + " فاصله‌ی کلوز از سطح " + str.tostring((c1 - L.price) * s / aT, "#.##") + " ATR تریگر (حداقل " + str.tostring(s3Dist, "#.##") + ")" + (s3ShOpp ? "\n" + f_ck(okOpp) + " شدوی بزرگ‌تر خلاف جهت شکست" : "")
+                    line.new(math.max(L.bar, bar_index - 4999), L.price, bar_index, L.price, color = ok ? color.new(C_ENT, 30) : color.new(color.gray, 40), style = line.style_dotted, width = ok ? 2 : 1)
+                    label.new(bar_index, L.price, ok ? "شکست ✓" : "✗", style = s == 1 ? label.style_label_up : label.style_label_down, color = ok ? color.new(C_ENT, 50) : color.new(color.gray, 60), textcolor = color.white, size = size.tiny, tooltip = tip)
+                if ok
+                    s3Ok := s3Ok + 1
+                    float nxt = na
+                    for M in lvls
+                        if M.active and M.lvl == L.lvl and M.dir == s and (M.price - c1) * s > 0
+                            if na(nxt) or (M.price - nxt) * s < 0
+                                nxt := M.price
+                    float b0 = aT
+                    float b1 = L.lvl == 2 ? aP : aT
+                    float b2 = L.lvl == 2 ? aS : aP
+                    brks.push(Brk.new(s, L.lvl, L.price, L.bar, s == 1 ? kH : kL, L.lvl == 2 ? iS : iP, bar_index, nxt, b0, b1, b2))
+
+f_s3Tip(Brk c, Trade t, string how) =>
+    "ستاپ ۳ · شکست · " + (c.dir == 1 ? "خرید" : "فروش") + " · " + how + "\nسطح " + (c.lvl == 2 ? "ساختار" : "پترن") + ": " + f_px(c.level) + "\nگره: " + c.ty + " (عمق " + str.tostring(c.depth / aT, "#.##") + " ATR تریگر)" + (na(c.nxt) ? "" : "\nسطح هم‌تایم بعدی: " + f_px(c.nxt)) + "\n" + f_tradeTip(t)
+
+if s3On
+    for c in brks
+        if c.state <= 1 or c.state == 5
+            int   s    = c.dir
+            int   cur  = c.lvl == 2 ? iS : iP
+            float far  = s == 1 ? high : low
+            float back = s == 1 ? low : high
+            bool  expd = c.state == 5 ? cur - c.nStart > s3ExpNode : cur - c.start > s3Expire
+            if expd
+                if c.state >= 1
+                    s3Exp := s3Exp + 1
+                f_dropPend(c)
+                c.state := 4
+            else if s3Miss and c.state <= 1 and not na(c.nxt) and (far - c.nxt) * s >= 0
+                c.state := 3
+                s3MissN := s3MissN + 1
+            else if c.state == 0
+                if s3PkClose and (close - c.level) * s < 0
+                    c.state := 3
+                else if bar_index > c.born and (far - c.bx) * s > 0
+                    c.state := 1
+                    c.done  := bar_index
+                    c.ext   := far
+                    c.pb    := back
+                    s3Pkg   := s3Pkg + 1
+            else if c.state == 5
+                // node confirmed: resting limit, first time back
+                bool touch = s == 1 ? low <= c.entry : high >= c.entry
+                if bar_index > c.nBar and touch
+                    float entry = (s == 1 ? open < c.entry : open > c.entry) ? open : c.entry
+                    float risk  = (entry - c.stop) * s
+                    f_dropPend(c)
+                    if risk <= 0 or risk < minStop * aT
+                        s3Small := s3Small + 1
+                        c.state := 3
+                    else if noOpp and f_oppOpen(trades, s)
+                        c.state := 3
+                    else
+                        [r1, r2, r3] = f_tp(risk)
+                        float d1 = tgMode == TG_R ? r1 : c.d1
+                        float d2 = tgMode == TG_R ? r2 : c.d2
+                        float d3 = tgMode == TG_R ? r3 : c.d3
+                        Trade t = Trade.new(s, bar_index, entry, c.stop, entry + s * d1, entry + s * d2, entry + s * d3, risk)
+                        trades.push(t)
+                        c.state := 2
+                        stN += 1
+                        if c.ty == "FTR"
+                            s3FTR := s3FTR + 1
+                        else if c.ty == "ETR"
+                            s3ETR := s3ETR + 1
+                        else
+                            s3CTR := s3CTR + 1
+                        if s == 1
+                            s3Long := true
+                        else
+                            s3Short := true
+                        line.new(math.max(c.lvBar, bar_index - 4999), c.level, c.nBar, c.level, color = color.new(C_ENT, 30), style = line.style_dashed, width = 2)
+                        f_drawTrade(t, "BO " + c.ty, f_s3Tip(c, t, "لیمیت روی گره پر شد"))
+                        s3Msg := f_msg(t, "ستاپ ۳ شکست، لیمیت گره " + c.ty + " پر شد")
+                        // the same candle may already reach the stop
+                        if s == 1 ? low <= c.stop : high >= c.stop
+                            t.open := false
+                            t.pnl  := -1.0
+                            t.rem  := 0.0
+                            t.fin  := true
+                            stSL   += 1
+                            stDone += 1
+                            stR    += -1.0 - costPx / risk
+                            label.new(bar_index, c.stop, "SL", style = s == -1 ? label.style_label_down : label.style_label_up, color = color.new(C_HI, 30), textcolor = color.white, size = size.tiny)
+                else if s3Pend and not na(c.pl)
+                    c.pl.set_x2(bar_index + 1)
+                    c.ps.set_x2(bar_index + 1)
+            else
+                // state 1: pullback after the package
+                bool confirmed = false
+                if isNode and (far - c.ext) * s > 0
+                    float pb2 = (back - c.pb) * s < 0 ? back : c.pb
+                    float d   = (c.ext - pb2) * s
+                    if d >= s3NodeMin * aT
+                        // a base exists: keep it even if this candle only wicks through the pre-pullback extreme
+                        confirmed := true
+                        c.pb := pb2
+                    if d >= s3NodeMin * aT and d > c.b2
+                        c.state := 3
+                        s3Cbo   := s3Cbo + 1
+                    else if d >= s3NodeMin * aT and (not s3MomCl or (close - c.ext) * s > 0)
+                        string ty = d <= c.b0 ? "FTR" : d <= c.b1 ? "ETR" : "CTR"
+                        if s3Types == TY_FE and ty == "CTR"
+                            c.state := 3
+                        else
+                            float e = c.pb + s * aT
+                            if (e - c.ext) * s > 0
+                                e := c.ext
+                            c.ty     := ty
+                            c.depth  := d
+                            c.entry  := e
+                            c.stop   := c.pb - s * s3NodeBuf * aT
+                            c.state  := 5
+                            c.nStart := cur
+                            c.nBar   := bar_index
+                            s3Node   := s3Node + 1
+                            [d1, d2, d3] = f_tp((e - c.stop) * s)
+                            c.d1 := d1
+                            c.d2 := d2
+                            c.d3 := d3
+                            string side = s == 1 ? "خرید" : "فروش"
+                            if s3Pend
+                                c.pl := line.new(bar_index, e, bar_index + 1, e, color = color.new(C_ENT, 20), style = line.style_dotted, width = 2)
+                                c.ps := line.new(bar_index, c.stop, bar_index + 1, c.stop, color = color.new(C_HI, 20), style = line.style_dotted)
+                                c.lb := label.new(bar_index, e, "لیمیت " + side + " · " + ty, style = label.style_label_right, color = color.new(C_ENT, 40), textcolor = color.white, size = size.tiny, tooltip = "ستاپ ۳ · سفارش لیمیت " + side + " روی گره " + ty + "\nسطح شکسته: " + f_px(c.level) + "\nعمق گره: " + str.tostring(d / aT, "#.##") + " ATR تریگر\nورود: " + f_px(e) + "\nاستاپ: " + f_px(c.stop) + " (" + f_pip((e - c.stop) * s) + " پیپ)\nT1 / T2 / T3: " + f_px(e + s * d1) + " / " + f_px(e + s * d2) + " / " + f_px(e + s * d3))
+                            s3Msg := syminfo.ticker + " · ستاپ ۳ · سفارش لیمیت " + side + " روی گره " + ty + " · ورود " + f_px(e) + " · استاپ " + f_px(c.stop) + " · T1 " + f_px(e + s * d1) + " · T2 " + f_px(e + s * d2) + " · T3 " + f_px(e + s * d3)
+                            if s == 1
+                                s3PendL := true
+                            else
+                                s3PendS := true
+                if not confirmed
+                    if (far - c.ext) * s > 0
+                        c.ext := far
+                        c.pb  := back
+                    else if (back - c.pb) * s < 0
+                        c.pb := back
+                    float depth = (c.ext - c.pb) * s
+                    if depth > c.b2
+                        c.state := 3
+                        s3Cbo   := s3Cbo + 1
+                    else if not isNode
+                        bool trig  = s == 1 ? tlBrkUp and tlDnX1 >= c.done : tlBrkDn and tlUpX1 >= c.done
+                        bool fresh = s == 1 ? lastLongBar != bar_index : lastShortBar != bar_index
+                        string ty  = depth <= c.b0 ? "FTR" : depth <= c.b1 ? "ETR" : "CTR"
+                        bool tyOk  = s3Types == TY_ALL or (s3Types == TY_FE and ty != "CTR")
+                        if trig and fresh and tyOk
+                            float entry = close
+                            float raw   = entry - s * aT
+                            if s3Stop == S3_NODE
+                                raw := c.pb - s * s3Buf * aT
+                            else if s3Stop == S3_SWING
+                                int   xb = s == 1 ? tlDnXb : tlUpXb
+                                float sw = back
+                                int   nb = math.min(bar_index - xb, 400)
+                                for q = 0 to nb
+                                    sw := s == 1 ? math.min(sw, low[q]) : math.max(sw, high[q])
+                                raw := sw - s * s3Buf * aT
+                            float dist = (entry - raw) * s
+                            if dist > 0
+                                s3Trig := s3Trig + 1
+                                bool wide = dist > slCap
+                                if wide and s3Wide == TW_SKIP
+                                    s3Rej := s3Rej + 1
+                                    label.new(bar_index, s == 1 ? low : high, "✗", style = label.style_none, textcolor = color.new(color.gray, 0), size = size.small, tooltip = "ستاپ ۳ رد شد: فاصله‌ی استاپ " + str.tostring(dist / aT, "#.##") + " ATR تریگر (حداکثر " + str.tostring(slMax, "#.##") + ")")
+                                else if dist < minStop * aT
+                                    s3Small := s3Small + 1
+                                    label.new(bar_index, s == 1 ? low : high, "✗", style = label.style_none, textcolor = color.new(color.gray, 0), size = size.small, tooltip = "ستاپ ۳ رد شد: استاپ خیلی کوچک (" + str.tostring(dist / aT, "#.##") + " ATR تریگر؛ حداقل " + str.tostring(minStop, "#.##") + ")")
+                                else if noOpp and f_oppOpen(trades, s)
+                                    c.state := 3
+                                else
+                                    float stop = wide ? entry - s * slCap : raw
+                                    float risk = math.abs(entry - stop)
+                                    [d1, d2, d3] = f_tp(risk)
+                                    Trade t = Trade.new(s, bar_index, entry, stop, entry + s * d1, entry + s * d2, entry + s * d3, risk)
+                                    trades.push(t)
+                                    c.state := 2
+                                    c.ty    := ty
+                                    c.depth := depth
+                                    stN += 1
+                                    if ty == "FTR"
+                                        s3FTR := s3FTR + 1
+                                    else if ty == "ETR"
+                                        s3ETR := s3ETR + 1
+                                    else
+                                        s3CTR := s3CTR + 1
+                                    if s == 1
+                                        s3Long := true
+                                        lastLongBar := bar_index
+                                    else
+                                        s3Short := true
+                                        lastShortBar := bar_index
+                                    line.new(math.max(c.lvBar, bar_index - 4999), c.level, bar_index, c.level, color = color.new(C_ENT, 30), style = line.style_dashed, width = 2)
+                                    if tlSetupShow
+                                        float tx1 = s == 1 ? tlDnX1 : tlUpX1
+                                        float ty1 = s == 1 ? tlDnY1 : tlUpY1
+                                        float tsl = s == 1 ? tlDnSl : tlUpSl
+                                        line.new(int(tx1), ty1, bar_index, ty1 + tsl * (bar_index - tx1), color = s == 1 ? C_LO : C_HI, width = 2)
+                                    f_drawTrade(t, "BO " + ty, f_s3Tip(c, t, "شکست تریگرلاین"))
+                                    s3Msg := f_msg(t, "ستاپ ۳ شکست " + ty)
+while brks.size() > 40
+    Brk old = brks.shift()
+    f_dropPend(old)
+
+alertcondition(s3Long, "TREX: ستاپ ۳ خرید", "TREX: ستاپ ۳ (شکست) خرید")
+alertcondition(s3Short, "TREX: ستاپ ۳ فروش", "TREX: ستاپ ۳ (شکست) فروش")
+alertcondition(s3PendL, "TREX: ستاپ ۳ سفارش لیمیت خرید", "TREX: ستاپ ۳ سفارش لیمیت خرید روی گره")
+alertcondition(s3PendS, "TREX: ستاپ ۳ سفارش لیمیت فروش", "TREX: ستاپ ۳ سفارش لیمیت فروش روی گره")
+if s3Long or s3Short or s3PendL or s3PendS
+    alert(s3Msg, alert.freq_once_per_bar_close)
+
+// ═════════════════════════════ info table ═════════════════════════════
+f_pct(int x, int n) =>
+    n > 0 ? str.tostring(100.0 * x / n, "#") + "%" : "–"
+
+var table tb = table.new(position.top_right, 4, 12, bgcolor = color.new(#131722, 8), frame_color = color.new(#434651, 0), frame_width = 1, border_color = color.new(#434651, 0), border_width = 1)
+if showTable and barstate.islast
+    color tc = color.white
+    table.cell(tb, 0, 0, "TREX v0.5", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 0, "ساختار", text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 0, "پترن", text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 0, "تریگر", text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 1, "تایم", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 1, f_tfName(tfS), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 1, f_tfName(tfP), text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 1, f_tfName(timeframe.period), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 2, "ATR", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 2, f_px(aS), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 2, f_px(aP), text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 2, f_px(aT), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 3, "ATR (پیپ)", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 3, f_pip(aS), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 3, f_pip(aP), text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 3, f_pip(aT), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 4, "تارگت (پیپ)", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 4, "T3 " + f_pip(tpD3), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 4, "T2 " + f_pip(tpD2), text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 4, "T1 " + f_pip(tpD1), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 5, "حداکثر استاپ (پیپ)", text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 5, f_pip(slCap), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 6, "کندل جاری", text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 6, na(pct) ? "–" : str.tostring(pct, "#") + "%", text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 6, f_clsName(cls), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 7, "تارگت / خروج / هزینه", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 7, tgMode == TG_R ? "R" : tpModel, text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 7, exMode == EX_3 ? "یک‌سوم" : exMode == EX_T1 ? "T1" : exMode == EX_T2 ? "T2" : "T3", text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 7, str.tostring(costPip, "#.#") + " پیپ", text_color = tc, text_size = size.small)
+    color rc = stDone == 0 ? tc : stR >= 0 ? #4caf50 : #ef5350
+    table.cell(tb, 0, 8, "ستاپ ۳: سیگنال / T1 / T2", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 8, str.tostring(stN), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 8, "T1 " + f_pct(stT1, stN), text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 8, "T2 " + f_pct(stT2, stN), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 9, "استاپ قبل از T1 / میانگین R / جمع R", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 9, f_pct(stSL, stN), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 9, stDone > 0 ? str.tostring(stR / stDone, "#.##") : "–", text_color = rc, text_size = size.small)
+    table.cell(tb, 3, 9, str.tostring(stR, "#.#"), text_color = rc, text_size = size.small)
+    table.cell(tb, 0, 10, "شکست / معتبر · پکیج · FTR / ETR / CTR", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 10, str.tostring(s3Brk) + " / " + str.tostring(s3Ok), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 10, str.tostring(s3Pkg), text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 10, str.tostring(s3FTR) + " / " + str.tostring(s3ETR) + " / " + str.tostring(s3CTR), text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 11, isNode ? "ماموریت تمام / CBO / منقضی · گره · کوچک" : "ماموریت تمام / CBO / منقضی · تریگر · رد / کوچک", text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 11, str.tostring(s3MissN) + " / " + str.tostring(s3Cbo) + " / " + str.tostring(s3Exp), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 11, str.tostring(isNode ? s3Node : s3Trig), text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 11, isNode ? str.tostring(s3Small) : str.tostring(s3Rej) + " / " + str.tostring(s3Small), text_color = tc, text_size = size.small)
