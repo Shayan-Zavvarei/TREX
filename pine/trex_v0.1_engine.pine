@@ -3,7 +3,7 @@
 // v0.1: shared engine only (no setups yet)
 //   timeframe ladder · ATR of three timeframes · candle classes · ATR-rule pivots
 //   pivot zones · FTC · trigger lines · SL/TP helper (text model, p.103)
-indicator("TREX v0.1.1 · موتور مشترک", shorttitle = "TREX v0.1.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+indicator("TREX v0.1.2 · موتور مشترک", shorttitle = "TREX v0.1.2", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
 
 // ═════════════════════════════ inputs ═════════════════════════════
 const string G_TF  = "۱. تایم‌فریم‌ها"
@@ -41,9 +41,10 @@ const string FTC_BOX = "میانه‌ی باکس"
 const string FTC_ATR = "کلوز ± ATR تایم پایین‌تر"
 string ftcMode = input.string(FTC_BOX, "روش FTC", options = [FTC_BOX, FTC_ATR], group = G_ZON)
 
-const string TP_TEXT = "ATR سه تایم"
+const string TP_TEXT = "ATR تایم منهای ATR تریگر"
+const string TP_FULL = "ATR کامل هر تایم"
 const string TP_MULT = "ضریب ATR تریگر"
-string tpModel = input.string(TP_TEXT, "مدل تارگت", options = [TP_TEXT, TP_MULT], group = G_TP)
+string tpModel = input.string(TP_FULL, "مدل تارگت", options = [TP_FULL, TP_TEXT, TP_MULT], group = G_TP)
 float  tpM1    = input.float(1.0, "ضریب T1", step = 0.5, group = G_TP, inline = "m")
 float  tpM2    = input.float(3.0, "T2", step = 0.5, group = G_TP, inline = "m")
 float  tpM3    = input.float(7.0, "T3", step = 0.5, group = G_TP, inline = "m")
@@ -285,6 +286,7 @@ f_manage(array<Zone> arr) =>
                 z.ftcLn.set_x2(bar_index)
             if broken
                 z.active := false
+                z.bx.set_text(z.tag + " " + str.tostring(z.touches) + " · شکسته")
                 z.bx.set_bgcolor(color.new(color.gray, 92))
                 z.bx.set_border_color(color.new(color.gray, 70))
     true
@@ -399,9 +401,10 @@ if not na(pT)
 // text model:  T1 = ATR trigger · T2 = ATR pattern − ATR trigger · T3 = ATR structure − ATR trigger
 // multiplier model: T1..T3 = m1..m3 × ATR trigger
 // stop never wider than slMax × ATR trigger. Targets measured from entry.
-float tpD1 = tpModel == TP_TEXT ? aT : tpM1 * aT
-float tpD2 = tpModel == TP_TEXT ? aP - aT : tpM2 * aT
-float tpD3 = tpModel == TP_TEXT ? aS - aT : tpM3 * aT
+// full model: T1..T3 = ATR trigger, ATR pattern, ATR structure, all from entry
+float tpD1 = tpModel == TP_MULT ? tpM1 * aT : aT
+float tpD2 = tpModel == TP_MULT ? tpM2 * aT : tpModel == TP_FULL ? aP : aP - aT
+float tpD3 = tpModel == TP_MULT ? tpM3 * aT : tpModel == TP_FULL ? aS : aS - aT
 float slCap = slMax * aT
 
 // used by the setups from v0.2 on: dir 1 = long, -1 = short
@@ -429,7 +432,7 @@ alertcondition(tlBrkUp, "TREX: شکست تریگرلاین نزولی", "TREX: �
 var table tb = table.new(position.top_right, 4, 8, bgcolor = color.new(#131722, 8), frame_color = color.new(#434651, 0), frame_width = 1, border_color = color.new(#434651, 0), border_width = 1)
 if showTable and barstate.islast
     color tc = color.white
-    table.cell(tb, 0, 0, "TREX v0.1.1", text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 0, "TREX v0.1.2", text_color = tc, text_size = size.small)
     table.cell(tb, 1, 0, "ساختار", text_color = tc, text_size = size.small)
     table.cell(tb, 2, 0, "پترن", text_color = tc, text_size = size.small)
     table.cell(tb, 3, 0, "تریگر", text_color = tc, text_size = size.small)
@@ -449,9 +452,10 @@ if showTable and barstate.islast
     table.cell(tb, 1, 4, "T3 " + f_pip(tpD3), text_color = tc, text_size = size.small)
     table.cell(tb, 2, 4, "T2 " + f_pip(tpD2), text_color = tc, text_size = size.small)
     table.cell(tb, 3, 4, "T1 " + f_pip(tpD1), text_color = tc, text_size = size.small)
-    table.cell(tb, 0, 5, "حداکثر استاپ", text_color = tc, text_size = size.small)
-    table.cell(tb, 3, 5, f_pip(slCap) + " پیپ", text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 5, "حداکثر استاپ (پیپ)", text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 5, f_pip(slCap), text_color = tc, text_size = size.small)
     table.cell(tb, 0, 6, "کندل جاری", text_color = tc, text_size = size.small)
-    table.cell(tb, 3, 6, f_clsName(cls) + " " + (na(pct) ? "" : str.tostring(pct, "#") + "٪"), text_color = tc, text_size = size.small)
+    table.cell(tb, 2, 6, na(pct) ? "–" : str.tostring(pct, "#") + "%", text_color = tc, text_size = size.small)
+    table.cell(tb, 3, 6, f_clsName(cls), text_color = tc, text_size = size.small)
     table.cell(tb, 0, 7, "مدل تارگت", text_color = tc, text_size = size.small)
-    table.cell(tb, 3, 7, tpModel, text_color = tc, text_size = size.small)
+    table.cell(tb, 1, 7, tpModel, text_color = tc, text_size = size.small)
