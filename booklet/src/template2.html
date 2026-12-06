@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="fa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>جزوه‌ی متحرک تریگر پرایس اکشن (TREX)</title>
+<style>
+{{FONTS}}
+:root{
+  --bg:#f7f6f2;--paper:#ffffff;--ink:#1d1d1b;--muted:#6b6a66;--line:#e2e0d8;
+  --accent:#1f4e79;--accent-soft:#e7eef5;--buy:#1e7a4c;--sell:#b23a3a;--warn:#9a6a00;
+  --note:#fbf6e6;--author:#eef3ee;--fs:17px;
+}
+html.dark{--bg:#15171a;--paper:#1d2024;--ink:#e6e4de;--muted:#9b9890;--line:#30343a;
+  --accent:#8db8e0;--accent-soft:#22303d;--buy:#5cc28f;--sell:#e07a7a;--warn:#e0b450;--note:#2b281c;--author:#1f2a22}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Vazirmatn",Tahoma,sans-serif;
+  font-size:var(--fs);line-height:1.9;letter-spacing:0}
+bdi{unicode-bidi:isolate}
+a{color:var(--accent)}
+.top{position:sticky;top:0;z-index:20;display:flex;gap:12px;align-items:center;padding:10px 18px;
+  background:var(--paper);border-block-end:1px solid var(--line)}
+.top h1{font-size:17px;margin:0;font-weight:900;white-space:nowrap}
+.top .grow{flex:1}
+.top input[type=search]{width:min(320px,40vw);padding:7px 12px;border:1px solid var(--line);border-radius:8px;
+  background:var(--bg);color:var(--ink);font:inherit;font-size:15px}
+.top button{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);background:var(--bg);
+  color:var(--ink);border-radius:8px;cursor:pointer}
+.progress{height:3px;background:var(--line);position:sticky;top:57px;z-index:19}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.layout{display:grid;grid-template-columns:300px 1fr;gap:0;max-width:1320px;margin:0 auto}
+nav.toc{position:sticky;top:60px;height:calc(100vh - 60px);overflow:auto;padding:16px 14px 40px;
+  border-inline-end:1px solid var(--line);font-size:14px;line-height:1.7}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc .part>span{display:block;font-weight:700;margin:14px 0 4px;color:var(--muted);font-size:13px}
+nav.toc a{display:block;padding:3px 8px;border-radius:6px;text-decoration:none;color:var(--ink)}
+nav.toc a:hover{background:var(--accent-soft)}
+nav.toc a.active{background:var(--accent-soft);color:var(--accent);font-weight:700}
+nav.toc a.read::after{content:"  •";color:var(--buy)}
+main{padding:24px clamp(16px,4vw,56px) 120px;max-width:900px}
+.intro{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin-bottom:28px}
+.intro h2{margin:0 0 6px;font-size:22px}
+h2.part-title{font-size:24px;font-weight:900;margin:56px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+section.sec{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 26px 18px;margin:18px 0}
+section.sec header{display:flex;align-items:baseline;gap:12px;justify-content:space-between}
+section.sec h3{font-size:21px;margin:14px 0 6px;line-height:1.5}
+section.sec h4{font-size:17px;margin:22px 0 4px}
+.done{font-size:13px;color:var(--muted);white-space:nowrap;cursor:pointer}
+p{margin:.5em 0}
+ul,ol{padding-inline-start:1.4em}
+ol{list-style-type:persian}
+li{margin:.2em 0}
+aside.note,aside.author{border-radius:10px;padding:10px 14px;margin:14px 0;border-inline-start:4px solid var(--warn);background:var(--note)}
+aside.author{border-inline-start-color:var(--buy);background:var(--author)}
+aside b{display:block;font-size:13px;color:var(--muted)}
+.src{font-size:12.5px;color:var(--muted);margin-top:14px}
+abbr.g{text-decoration:underline dotted;text-underline-offset:4px;cursor:help;font-weight:500}
+#tip{position:fixed;z-index:50;max-width:340px;background:var(--ink);color:var(--paper);font-size:14px;line-height:1.8;
+  padding:10px 12px;border-radius:8px;pointer-events:none;opacity:0;transition:opacity .12s}
+#tip b{display:block}
+figure.figs{margin:14px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+figure.figs a.fig{flex:1 1 300px;max-width:100%;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+figure.figs img{display:block;width:100%;height:auto}
+figcaption{width:100%;font-size:12.5px;color:var(--muted)}
+details.more{margin:12px 0}
+details.more summary{cursor:pointer;color:var(--accent);font-size:15px}
+.hide{display:none!important}
+mark{background:#ffe58a;color:#000}
+/* lightbox */
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.86);display:none;align-items:center;justify-content:center;z-index:60;cursor:zoom-out}
+#lb img{max-width:96vw;max-height:94vh;background:#fff}
+/* quiz */
+.quiz{border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin:16px 0}
+.qq b{display:block;font-size:13px;color:var(--muted)}
+.opts{display:flex;flex-direction:column;gap:6px}
+.opt{font:inherit;font-size:15px;text-align:start;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+.opt.ok{border-color:var(--buy);background:color-mix(in srgb,var(--buy) 14%,transparent)}
+.opt.bad{border-color:var(--sell);background:color-mix(in srgb,var(--sell) 12%,transparent)}
+/* widgets */
+.widget{border:1px solid var(--accent);border-radius:12px;padding:14px 16px;margin:18px 0;background:var(--accent-soft)}
+.widget h5{margin:0 0 8px;font-size:15px;color:var(--accent)}
+.widget h5::before{content:"ابزار تعاملی · ";font-weight:400;color:var(--muted)}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 14px;margin-bottom:10px}
+.wgrid label{font-size:14px;display:flex;flex-direction:column;gap:2px}
+.wgrid input,.wgrid select{font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink)}
+.wgrid input[type=range]{padding:0}
+.wout{background:var(--paper);border-radius:8px;padding:10px 14px;font-size:15px}
+.wout .row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:3px 0}
+.wout .row:last-child{border:0}
+.ok{color:var(--buy)} .bad{color:var(--sell)} .warn{color:var(--warn)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:700;font-size:14px;background:var(--paper);border:1px solid var(--line)}
+.ladder{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.ladder span{padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--paper);font-size:14px;direction:ltr}
+.ladder span.s{background:var(--ink);color:var(--paper)}
+.ladder span.p{border-color:var(--accent);color:var(--accent);font-weight:700}
+.ladder span.t{background:var(--accent);color:#fff}
+.ladder span.d{outline:2px dashed var(--accent)}
+svg.w{width:100%;height:auto;background:var(--paper);border-radius:8px;margin-top:8px}
+.interp{font-size:12.5px;color:var(--muted);margin-top:6px}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.toc{display:none;position:fixed;inset:57px 0 0 0;z-index:30;background:var(--paper);height:auto}
+  body.toc-open nav.toc{display:block}.top h1{font-size:14px}}
+.anim{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:18px 0;background:var(--paper)}
+.anim .ah{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-block-end:6px}
+.anim .ah b{font-size:15px;color:var(--accent)}
+.anim .ah b::before{content:"انیمیشن · ";font-weight:400;color:var(--muted)}
+.anim .tabs{display:flex;gap:4px;flex-wrap:wrap}
+.anim button,.anim select{font:inherit;font-size:13px;padding:4px 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;cursor:pointer}
+.anim .tabs button.on{background:var(--accent);color:var(--paper);border-color:var(--accent)}
+.anim .stage svg{width:100%;height:auto;display:block;direction:ltr}
+.anim .cap{min-height:3.4em;margin:6px 0;font-size:15.5px;line-height:1.8}
+.anim .cap .sn{display:inline-block;font-size:12px;color:var(--muted);margin-inline-end:8px}
+.anim .ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.anim .dots{display:flex;gap:5px;margin-inline-start:auto}
+.anim .dots i{width:11px;height:11px;border-radius:50%;background:var(--line);cursor:pointer}
+.anim .dots i.on{background:var(--accent)}
+.anim .fresh{animation:fin .6s ease-out}
+@keyframes fin{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.anim .fresh{animation:none}}
+aside.editor{border-radius:10px;padding:10px 14px;margin:14px 0;border-inline-start:4px solid var(--accent);background:var(--accent-soft)}
+.hero{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 24px;margin-bottom:18px}
+.hero h2{margin:0 0 6px;font-size:24px;font-weight:900}
+#nojs{border-color:var(--sell);color:var(--sell)}
+.finder{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:28px}
+.fhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.fhead b{font-size:18px}
+.fhead input{flex:1;min-width:160px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+.chips{display:flex;gap:4px}
+.chips button{font:inherit;font-size:13px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;max-height:520px;overflow:auto;padding:2px}
+.card{border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;padding:6px;text-align:start;font:inherit;color:var(--ink)}
+.card:hover,.card:focus{border-color:var(--accent);outline:none}
+.card svg{width:100%;height:auto;display:block;background:var(--paper);border-radius:6px;direction:ltr}
+.card .ct{display:block;font-size:13px;font-weight:700;line-height:1.5;margin-top:4px}
+.card .ck{font-size:11px;color:var(--muted)}
+.card .ck.setup{color:var(--buy)}
+section.sec header .cite{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:0 8px;white-space:nowrap}
+section.sec header h3{flex:1}
+ul.rules,ol.rules{margin:.4em 0;padding-inline-start:1.2em}
+ul.rules li,ol.rules li{margin:.25em 0}
+table.rt{border-collapse:collapse;margin:10px 0;font-size:15px;min-width:60%}
+table.rt th,table.rt td{border:1px solid var(--line);padding:4px 12px;text-align:start}
+table.rt th{background:var(--accent-soft)}
+.anim .ah .pg{font-size:12px;color:var(--muted)}
+.anim .ah b{flex:1}
+.anim.flash{box-shadow:0 0 0 3px var(--accent)}
+@media print{.top,.progress,nav.toc,.widget,.anim .ctl,.done{display:none}.layout{display:block}section.sec{break-inside:auto;border:0}h3,h4{break-after:avoid}figure{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="top">
+  <button id="tocbtn" title="فهرست">فهرست</button>
+  <h1>جزوه‌ی متحرک TREX</h1>
+  <span class="grow"></span>
+  <input type="search" id="q" placeholder="جست‌وجو در جزوه…">
+  <button id="fsminus" title="کوچک‌تر">ا−</button><button id="fsplus" title="بزرگ‌تر">ا+</button>
+  <button id="dark" title="حالت تیره">تیره/روشن</button>
+</div>
+<div class="progress"><i id="prog"></i></div>
+<div class="layout">
+<nav class="toc" id="toc"><ol>
+{{NAV}}
+</ol></nav>
+<main>
+<div id="nojs" class="intro"><b>اسکریپت‌های صفحه اجرا نشده‌اند.</b> انیمیشن‌ها و ابزارها بدون جاوااسکریپت دیده نمی‌شوند. فایل را مستقیم در کروم، فایرفاکس یا اج باز کنید (نه در پیش‌نمایش ویرایشگر یا پیام‌رسان).</div>
+<div class="hero">
+  <h2>تریگر پرایس اکشن، قدم‌به‌قدم و متحرک</h2>
+  <p>بر اساس جزوه‌ی شخصی شایان زوارئی از دوره‌ی ۹۸ سعید خاکستر (صفحه‌ی ۱ تا ۱۱۷). هر قانون یک انیمیشن دارد: کندل‌ها یکی‌یکی ساخته می‌شوند و سطح، ورود، استاپ و تارگت در همان لحظه‌ای که در جزوه گفته شده ظاهر می‌شوند. قیمت‌ها ساختگی‌اند.</p>
+  <p class="src">«برداشت» یعنی آن جزء از شکل‌ها یا استنباط من آمده، نه از متن جزوه. شماره‌ی صفحه کنار هر بخش و هر انیمیشن آمده است.</p>
+</div>
+<div class="finder">
+  <div class="fhead"><b>ستاپ‌یاب</b><span class="chips"><button data-f="all" class="on">همه</button><button data-f="setup">ستاپ‌ها</button><button data-f="concept">مفاهیم</button></span>
+  <input type="search" id="fq" placeholder="جست‌وجوی انیمیشن…"></div>
+  <div class="cards" id="cards"></div>
+</div>
+{{BODY}}
+</main>
+</div>
+<div id="tip"></div>
+<div id="lb"></div>
+<script>
+const G={
+ "ATR":["Average True Range","میانگین دامنه‌ی واقعی کندل‌ها. معیار اصلی سبک تریگر برای اندازه‌ی کندل، پیوت، ناحیه، استاپ و تارگت در هر تایم‌فریم."],
+ "TH":["توان حرکت","پتانسیل حرکتی هر تایم‌فریم؛ (TH تریگر، TH پترن، TH ساختار). جزوه آن را کنار ATR به کار می‌برد ولی فرمولش را نداده؛ اعداد پنل‌ها (مثلاً PH1:14) نشان می‌دهد شاید با ATR یکی نباشد."],
+ "FTC":["سطح برگشت به پیوت","میانه‌ی باکس از قله‌ی پیوت تا انتهای کندل پوشش‌دهنده؛ یا کلوز کندل پوشش‌دهنده به‌علاوه‌ی ATR یک تایم پایین‌تر. محل ورود در ریترن تو پیوت."],
+ "FTR":["Failure to Return","ناتوانی قیمت از بازگشت به سطح شکسته‌شده. گره‌ای که طول برگشتش برابر ATR تایم تریگر است؛ ورود در ابتدای ناحیه."],
+ "FTB":["First Time Back","اولین بازگشت قیمت به یک گره یا ناحیه؛ زمان ترید روی آن."],
+ "ETR":["گره شکست نوع دوم","برگشت به اندازه‌ی ATR تایم پترن؛ ورود در ۵۰ درصد دوم ناحیه."],
+ "CTR":["گره کلین بریک‌اوت","برگشت به اندازه‌ی ATR تایم ساختار؛ ورود در یک‌چهارم انتهایی ناحیه."],
+ "OTR":["برگشت بیش از توان ساختار","برگشت بیشتر از ATR تایم ساختار؛ ماموریت شکست تمام شده و ترید شکست نداریم."],
+ "CBO":["Clean Breakout","نفوذ برابر یا بیش از ATR تایم ساختار در سطح."],
+ "EBO":["Engulf Breakout","شکستی که ابتدا سطح را اینگلف می‌کند و بعد از برگشت ۴ تا ۷ کندلی کامل می‌شود."],
+ "RTP":["Return to Pivot","بازگشت قیمت به پیوت (سطح FTC) پس از تشکیل آن؛ ستاپ ۵."],
+ "QM":["Quasimodo","الگوی برگشتی شبیه سر و شانه که با انگلف رالی اول ساخته می‌شود و در پیوت‌ها شکل می‌گیرد."],
+ "QML":["QM Level","سطح ورود الگوی QM (لول شانه‌ی چپ)."],
+ "TM":["Trigger Man","هم‌خانواده‌ی QM ولی در بریک‌اوت‌ها؛ انتظار شکست لول و ادامه‌ی حرکت."],
+ "SO4":["پنج رفتار قیمت در سطح","پنج حالتی که قیمت در برخورد به یک سطح قدیمی نشان می‌دهد و با ستاپ‌های استاپ‌هانتری ترید می‌شود."],
+ "CP":["Compression","فشردگی؛ کندل‌های در هم با کندل‌های معکوس و بدون فراریت. قبل از شکست مطلوب است."],
+ "MPL":["Maximum Pain Level","سطح بیشترین درد؛ اسپایک یا لانگ‌باری که لو (یا های) کندل قبل را بعد از حرکت ناگهانی اینگلف کرده."],
+ "SAR":["Support and Resistance flip","سطحی که نقش حمایت و مقاومتش عوض شده."],
+ "FL":["Flag Limit","نوعی FTR که در آن حمایت یا مقاومت با کندل‌های رنج شکسته می‌شود؛ پایان مومنتوم حرکت."],
+ "Flag Limit":["FL","نوعی FTR که در آن حمایت یا مقاومت با کندل‌های رنج شکسته می‌شود."],
+ "PAZ":["Price Action Zone","ناحیه‌ی بین دو FTR قبلی و بعدی."],
+ "RBR":["Rally-Base-Rally","الگوی ادامه‌دهنده‌ی صعودی؛ ناحیه‌ی تقاضا."],
+ "DBD":["Drop-Base-Drop","الگوی ادامه‌دهنده‌ی نزولی؛ ناحیه‌ی عرضه."],
+ "RBD":["Rally-Base-Drop","الگوی برگشتی (کپس)؛ ناحیه‌ی عرضه."],
+ "DBR":["Drop-Base-Rally","الگوی برگشتی؛ ناحیه‌ی تقاضا."],
+ "PRZ":["Potential Reversal Zone","ناحیه‌ی برگشت احتمالی در الگوهای هارمونیک."],
+ "FO":["Fake Out","فیک‌اوت؛ از دید خاکستر نتیجه‌ی تشخیص اشتباه تایم‌فریم."],
+ "ERC":["Extended Range Candle","کندل رنج با سایه‌های بلند."],
+ "NRC":["Narrow Range Candle","کندل رنج کوچک؛ برای رسم نواحی و بهینه کردن استاپ بهتر است."],
+ "2B":["الگوی 2B","های جدید و بریک‌اوت، سپس فروش زیر لول (و برعکس)؛ همان ترید با کندل نقض سطح."],
+ "LQ":["Liquidity bar","کندلی که نقدینگی پشت سطح را جمع می‌کند."],
+ "Eng SL":["استاپ انگلف","مقداری که در صورت انگلف شدن گره به استاپ کلاسیک اضافه می‌شود. فرمول دقیقش در جزوه نیامده."],
+ "Breakout Accept":["پذیرش شکست","ناحیه‌ای که شکسته شدن سطح بیرونی پولبک کندلی آن، شکست را تأیید می‌کند."],
+ "Swap Level":["سطح مبادله‌ای","سطح شکسته‌شده‌ای که نقشش عوض شده و در بازگشت واکنش می‌دهد."],
+ "Room to Run":["فضای حرکت","فضای آزاد تا مانع بعدی؛ شرط ورود و تعیین‌کننده‌ی ریسک به ریوارد."]
+};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const fa=(n,d=2)=>{if(n===''||n==null||isNaN(n))return'—';let s=(+n).toFixed(d).replace(/\.?0+$/,'');return s.replace(/\d/g,c=>'۰۱۲۳۴۵۶۷۸۹'[c]).replace('.','٫').replace('-','−')};
+/* tooltip */
+const tip=$('#tip');
+function showTip(e){const k=e.target.dataset.g,v=G[k];if(!v)return;tip.innerHTML=`<b>${k} · ${v[0]}</b>${v[1]}`;
+ const r=e.target.getBoundingClientRect();tip.style.opacity=1;
+ tip.style.top=Math.min(r.bottom+8,innerHeight-tip.offsetHeight-8)+'px';
+ tip.style.left=Math.max(8,Math.min(r.left,innerWidth-tip.offsetWidth-8))+'px'}
+document.addEventListener('mouseover',e=>{if(e.target.matches('abbr.g'))showTip(e)});
+document.addEventListener('focusin',e=>{if(e.target.matches('abbr.g'))showTip(e)});
+document.addEventListener('mouseout',e=>{if(e.target.matches('abbr.g'))tip.style.opacity=0});
+document.addEventListener('focusout',e=>{if(e.target.matches('abbr.g'))tip.style.opacity=0});
+/* lightbox */
+document.addEventListener('click',e=>{const a=e.target.closest('a.fig');if(!a)return;e.preventDefault();
+ $('#lb img').src=a.href;$('#lb').style.display='flex'});
+$('#lb').onclick=()=>$('#lb').style.display='none';
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lb').style.display='none'});
+/* quiz */
+document.addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b)return;const q=b.closest('.quiz');
+ q.querySelectorAll('.opt').forEach(o=>o.classList.remove('ok','bad'));b.classList.add(b.dataset.ok==='1'?'ok':'bad');
+ if(b.dataset.ok==='1')q.querySelector('.qe').hidden=false});
+/* prefs */
+const st=JSON.parse(localStorage.getItem('trex')||'{}');const save=()=>localStorage.setItem('trex',JSON.stringify(st));
+if(st.dark)document.documentElement.classList.add('dark');
+if(st.fs)document.documentElement.style.setProperty('--fs',st.fs+'px');
+$('#dark').onclick=()=>{st.dark=!st.dark;document.documentElement.classList.toggle('dark',st.dark);save()};
+const fsz=d=>{st.fs=Math.max(14,Math.min(23,(st.fs||17)+d));document.documentElement.style.setProperty('--fs',st.fs+'px');save()};
+$('#fsplus').onclick=()=>fsz(1);$('#fsminus').onclick=()=>fsz(-1);
+$('#tocbtn').onclick=()=>document.body.classList.toggle('toc-open');
+$$('nav.toc a').forEach(a=>a.addEventListener('click',()=>document.body.classList.remove('toc-open')));
+/* read marks */
+st.done=st.done||{};
+function refreshDone(){const all=$$('[data-done]');let n=0;all.forEach(c=>{c.checked=!!st.done[c.dataset.done];if(c.checked)n++;
+ const a=$(`nav.toc a[data-sec="${c.dataset.done}"]`);a&&a.classList.toggle('read',c.checked)});$('#prog').style.width=(100*n/all.length)+'%'}
+document.addEventListener('change',e=>{if(e.target.dataset.done){st.done[e.target.dataset.done]=e.target.checked;save();refreshDone()}});
+refreshDone();
+/* active section */
+const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){$$('nav.toc a.active').forEach(a=>a.classList.remove('active'));
+ const a=$(`nav.toc a[data-sec="${en.target.id}"]`);if(a){a.classList.add('active');a.scrollIntoView({block:'nearest'})}}}),{rootMargin:'-80px 0px -70% 0px'});
+$$('section.sec').forEach(s=>io.observe(s));
+/* search */
+const norm=s=>s.replace(/[‌ً-ٟ]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک').toLowerCase();
+$$('section.sec').forEach(s=>s.dataset.txt=norm(s.textContent));
+let qt;$('#q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{const q=norm(e.target.value.trim());
+ $$('section.sec').forEach(s=>{const hit=!q||s.dataset.txt.includes(q);s.classList.toggle('hide',!hit);
+  const a=$(`nav.toc a[data-sec="${s.id}"]`);a&&a.parentElement.classList.toggle('hide',!hit)});
+ $$('h2.part-title').forEach(h=>h.classList.toggle('hide',!!q))},200)});
+
+/* ===== widgets ===== */
+const TFS=['M1','M5','M15','H1','H4','D1','W1','MN'];
+const TFFA={M1:'۱ دقیقه',M5:'۵ دقیقه',M15:'۱۵ دقیقه',H1:'۱ ساعته',H4:'۴ ساعته',D1:'روزانه',W1:'هفتگی',MN:'ماهانه'};
+function form(el,title,fields,fn,note){
+ el.innerHTML=`<h5>${title}</h5><div class="wgrid">${fields.map(f=>f.type==='select'
+  ?`<label>${f.l}<select data-k="${f.k}">${f.o.map(o=>`<option value="${o[0]}"${o[0]==f.v?' selected':''}>${o[1]}</option>`).join('')}</select></label>`
+  :`<label>${f.l}<input type="number" step="${f.s||'any'}" data-k="${f.k}" value="${f.v}"></label>`).join('')}</div><div class="wout"></div>${note?`<p class="interp">${note}</p>`:''}`;
+ const run=()=>{const v={};el.querySelectorAll('[data-k]').forEach(i=>v[i.dataset.k]=i.tagName==='SELECT'?i.value:parseFloat(i.value));el.querySelector('.wout').innerHTML=fn(v)};
+ el.addEventListener('input',run);run()}
+const row=(a,b,c='')=>`<div class="row"><span>${a}</span><b class="${c}">${b}</b></div>`;
+
+const W={};
+W.ladder=el=>form(el,'نردبان تایم‌فریم: ساختار، پترن، تریگر',[{k:'s',l:'تایم ساختار (جایی که سطح را دیدید)',type:'select',v:'D1',o:TFS.map(t=>[t,TFFA[t]+' ('+t+')'])}],v=>{
+ const i=TFS.indexOf(v.s),p=TFS[i-1],t=TFS[i-2],d=TFS[i-4];
+ const chips=TFS.map(x=>`<span class="${x===v.s?'s':x===p?'p':x===t?'t':x===d?'d':''}">${x}</span>`).join('');
+ return `<div class="ladder">${chips}</div>`+row('تایم ساختار',TFFA[v.s])+row('تایم پترن (گام حرکت)',p?TFFA[p]:'—')
+  +row('تایم تریگر (ورود و استاپ)',t?TFFA[t]:'—','ok')+row('تایم دبل تریگر',d?TFFA[d]+(['D1','W1','MN'].includes(v.s)?'':' (فقط برای تایم‌های سه‌گانه توصیه شده)'):'—')
+  +row('تارگت‌ها در ستاپ پیوت','ATR '+[t,p,v.s].filter(Boolean).join('، ATR '))},
+ 'برداشت: نردبان به‌صورت M1، M5، M15، H1، H4، D1، W1، MN گرفته شده (جزوه صفحه‌ی ۳ و ۲۴). مثال‌های جزوه: ساختار هفتگی ← تریگر ۴ ساعته؛ ساختار روزانه ← تریگر یک‌ساعته.');
+
+W.candle=el=>form(el,'دسته‌بندی کندل با ATR',[
+ {k:'atr',l:'ATR تایم‌فریم (پیپ)',v:20},{k:'range',l:'طول کل کندل (های تا لو)',v:30},
+ {k:'body',l:'طول بدنه',v:26},{k:'up',l:'شدوی بالا',v:2}],v=>{
+ const r=v.range/v.atr,lo=Math.max(0,v.range-v.body-v.up),bp=v.body/v.range;
+ let cls=r<.8?['اسپینینگ / بلاتکلیف','warn']:r<=1.2?['استاندارد','ok']:r<=2.5?['لانگ‌بار','ok']:['اسپایک','ok'];
+ const full=(v.up+lo)/v.range<=.2,big=Math.max(v.up,lo),small=Math.min(v.up,lo);
+ const pin=big>=2.5*v.body&&small<=.1*v.range&&r>=.8,star=!pin&&big>=2*v.body&&small<=.1*v.range;
+ const hg=bp>=.8&&r>=1.2;
+ const H=150,sc=H/Math.max(v.range,v.atr*1.2),y0=10,top=y0,bt=y0+v.up*sc,bb=bt+v.body*sc,bot=y0+v.range*sc;
+ const svg=`<svg class="w" viewBox="0 0 360 ${H+24}"><line x1="40" x2="40" y1="${y0}" y2="${y0+v.atr*sc}" stroke="currentColor" stroke-width="2"/><text x="48" y="${y0+v.atr*sc/2}" font-size="11" fill="currentColor">ATR</text>
+  <line x1="180" x2="180" y1="${top}" y2="${bot}" stroke="currentColor"/><rect x="160" y="${bt}" width="40" height="${Math.max(1,bb-bt)}" fill="var(--buy)"/></svg>`;
+ return row('نسبت به ATR',fa(r*100,0)+'٪')+row('نوع کندل',cls[0],cls[1])+row('درصد بدنه',fa(bp*100,0)+'٪')
+  +row('فول‌بادی (شدوها حداکثر ۲۰٪)',full?'بله':'خیر',full?'ok':'bad')
+  +row('پین‌بار / شوتینگ‌استار',pin?'پین‌بار':star?'شوتینگ‌استار':'خیر',pin||star?'ok':'')
+  +row('کاندید هیدن گپ (بدنه ≥ ۸۰٪ و طول ≥ ۱۲۰٪ ATR)',hg?'بله، سطح ۵۰٪ را علامت بزنید':'خیر',hg?'ok':'')+svg},
+ 'برداشت: «بدنه بیش از ۸۰٪» برای هیدن گپ و «طول بیش از ۱۲۰٪» برای لانگ‌بار از صفحه‌ی ۳ و ۱۳ جزوه است؛ ترکیب این دو در یک شرط برداشت من است.');
+
+W.pivot=el=>form(el,'آیا شرط پیوت برقرار است؟',[
+ {k:'leg',l:'طول حرکت رفت (برحسب ATR)',v:2.6,s:.1},{k:'legc',l:'تعداد کندل‌های هم‌جهت',v:3,s:1},
+ {k:'ret',l:'طول برگشت (برحسب ATR)',v:1,s:.1},{k:'retc',l:'تعداد کندل‌های برگشت',v:2,s:1},
+ {k:'mode',l:'معیار',type:'select',v:'a',o:[['a','اسلاید علیمرادی: ۲۴۰٪ و ۱ ATR'],['b','متن جزوه: ۲٫۵ و ۸۰٪ ATR']]}],v=>{
+ const legMin=v.mode==='a'?2.4:2.5,retMin=v.mode==='a'?1:.8;
+ const c1=v.leg>=legMin||v.legc>=3,c2=v.ret>=retMin,c3=v.mode==='a'?v.retc<=2:true,ok=c1&&c2&&c3;
+ const h=150,s=(h-20)/Math.max(v.leg,legMin,v.ret,.1),L=v.leg*s,R=Math.min(v.ret,v.leg)*s;
+ const svg=`<svg class="w" viewBox="0 0 360 ${h+10}" style="max-height:190px"><polyline points="80,${h} 200,${h-L} ${200+R*0.6},${h-L+R}" fill="none" stroke="var(--accent)" stroke-width="3"/>
+  <line x1="50" x2="50" y1="${h}" y2="${h-legMin*s}" stroke="var(--muted)" stroke-dasharray="4"/><text x="56" y="${h-legMin*s+4}" font-size="11" fill="currentColor" text-anchor="start" direction="rtl">حداقل رفت</text>
+  <line x1="${200+R*0.6+10}" x2="${200+R*0.6+10}" y1="${h-L}" y2="${h-L+retMin*s}" stroke="var(--muted)" stroke-dasharray="4"/></svg>`;
+ return row('رفت: '+fa(legMin)+' ATR یا سه کندل',c1?'برقرار':'برقرار نیست',c1?'ok':'bad')
+  +row('برگشت: '+fa(retMin)+' ATR',c2?'برقرار':'برقرار نیست',c2?'ok':'bad')
+  +(v.mode==='a'?row('برگشت در حداکثر دو کندل',c3?'برقرار':'برقرار نیست',c3?'ok':'bad'):'')
+  +row('نتیجه',ok?'پیوت داریم':'پیوت نداریم (یا مال تایم پایین‌تر است)',ok?'ok':'bad')+svg},
+ 'دو معیار جزوه کمی با هم فرق دارند (صفحه‌ی ۴ در برابر ۷۹ و ۸۰). برای تشخیص تایم پیوت همین آزمون را با ATR تایم‌های بالاتر تکرار کنید.');
+
+W.ftc=el=>form(el,'محاسبه‌ی سطح FTC',[
+ {k:'dir',l:'نوع پیوت',type:'select',v:'top',o:[['top','قله (برای فروش)'],['bot','دره (برای خرید)']]},
+ {k:'ext',l:'قیمت قله / دره‌ی پیوت',v:1.1050},{k:'cov',l:'انتهای کندل پوشش‌دهنده (لو برای قله)',v:1.0990},
+ {k:'close',l:'کلوز کندل پوشش‌دهنده',v:1.0995},{k:'atrl',l:'ATR یک تایم پایین‌تر (قیمت)',v:0.0025}],v=>{
+ const m1=(v.ext+v.cov)/2,sg=v.dir==='top'?1:-1,m2=v.close+sg*v.atrl;
+ return row('روش ۱: میانه‌ی باکس قله تا انتهای کندل پوشش',m1.toFixed(5))+row('روش ۲: کلوز ± ATR یک تایم پایین‌تر',m2.toFixed(5))
+  +row('ناحیه‌ی FTC پیشنهادی',Math.min(m1,m2).toFixed(5)+' تا '+Math.max(m1,m2).toFixed(5),'ok')},
+ 'جزوه دو روش تقریبی می‌دهد (صفحه‌ی ۱۰). در نظر گرفتن فاصله‌ی بین دو روش به‌عنوان «ناحیه» برداشت من است.');
+
+W.doubletop=el=>form(el,'نوع دابل تاپ',[
+ {k:'p1',l:'قله‌ی اول',v:100},{k:'p2',l:'قله‌ی دوم',v:100.4},{k:'atr',l:'ATR تایم پیوت',v:1},
+ {k:'tol',l:'تلورانس هم‌سطحی (کسری از ATR)',v:0.15,s:.05}],v=>{
+ const d=v.p2-v.p1;let t,e,c='ok';
+ if(Math.abs(d)<=v.tol*v.atr){t='دابل تاپ کلاسیک';e='شکست نک‌لاین'}
+ else if(d>0&&d<=v.atr){t='دابل تاپ دایورجنسی';e='شکست نک‌لاین، شکست تریگرلاین مورب، یا بسته شدن زیر کندل نقض سطح'}
+ else if(d>v.atr){t='از قلمرو ATR قله‌ی اول خارج شده: دابل تاپ نیست';e='—';c='bad'}
+ else {t='دابل تاپ ۱۲۳ (ناقص)';e='فقط شکست تریگرلاین مورب'}
+ return row('فاصله‌ی قله‌ها',fa(d/v.atr)+' ATR')+row('نوع',t,c)+row('تریگر ورود',e)},
+ 'برداشت: «هم‌سطح» در جزوه عددی ندارد؛ تلورانس پیش‌فرض ۱۵٪ ATR از من است و قابل تنظیم.');
+
+W.breakout=el=>{el.innerHTML=`<h5>چک‌لیست پکیج شکست</h5><div class="wout">${[
+ ['lvl','تایم‌فریم سطح را تشخیص داده‌ام و شکست را در همان تایم بررسی می‌کنم'],
+ ['pre','قبل از شکست فشردگی یا CP داشتیم (نه حرکت شارپ و لانگ)'],
+ ['cl','کندل شکست بیرون سطح بسته شده'],
+ ['body','کندل شکست فول‌بادی است (شدوها حداکثر ۲۰٪) و شدو خلاف جهت شکست است'],
+ ['atr','طول کندل شکست دست‌کم یک ATR همان تایم است و یک TH از سطح فاصله گرفته'],
+ ['hi','قیمت های (یا لوی) کندل شکست را شکسته'],
+ ['mis','قیمت هنوز به سطح پیش رو (هم‌تایم) نرسیده، یعنی ماموریت شکست تمام نشده']]
+ .map(([k,t])=>`<label style="display:block"><input type="checkbox" data-c="${k}"> ${t}</label>`).join('')}<div class="res" style="margin-top:8px"></div></div>`;
+ const run=()=>{const c={};el.querySelectorAll('[data-c]').forEach(i=>c[i.dataset.c]=i.checked);let m,cl;
+  const core=c.lvl&&c.cl&&c.body&&c.atr&&c.hi;
+  if(!c.mis&&core){m='ماموریت شکست تمام شده؛ پولبک بعدی ترید ما نیست.';cl='bad'}
+  else if(core&&c.pre){m='پکیج کامل با CP: ورود بلافاصله (هیدن کندل لانگ‌بار) یا در برگشت با تریگرلاین مجاز است.';cl='ok'}
+  else if(core){m='پکیج کامل ولی قبل از شکست حرکت شارپ بوده: فقط در برگشت به سطح و با شکست تریگرلاین وارد شوید.';cl='warn'}
+  else {m='پکیج کامل نیست؛ هنوز ستاپ شکست نداریم.';cl='bad'}
+  el.querySelector('.res').innerHTML=`<b class="${cl}">${m}</b>`};
+ el.addEventListener('change',run);run()};
+
+W.node=el=>form(el,'نوع گره شکست و محل ورود (FTR / ETR / CTR)',[
+ {k:'dir',l:'جهت ترید',type:'select',v:'buy',o:[['buy','خرید (شکست مقاومت)'],['sell','فروش (شکست حمایت)']]},
+ {k:'ext',l:'انتهایی‌ترین نقطه‌ی گره (کف برای خرید)',v:1.2000},{k:'depth',l:'عمق برگشت یا نفوذ گره (پیپ)',v:35},
+ {k:'at',l:'ATR تایم تریگر (پیپ)',v:13},{k:'ap',l:'ATR تایم پترن (پیپ)',v:39},{k:'as',l:'ATR تایم ساختار (پیپ)',v:91},
+ {k:'pip',l:'اندازه‌ی پیپ',v:0.0001}],v=>{
+ let t,where,c='ok';
+ if(v.depth<=v.at){t='FTR';where='ابتدای ناحیه'}else if(v.depth<=v.ap){t='ETR';where='۵۰٪ دوم ناحیه'}
+ else if(v.depth<=v.as){t='CTR';where='یک‌چهارم انتهایی'}else{t='OTR / CBO';where='ترید شکست نداریم؛ ماموریت تمام شده';c='bad'}
+ const sg=v.dir==='buy'?1:-1,entry=v.ext+sg*v.at*v.pip,far=v.ext+sg*v.depth*v.pip;
+ const zt=v.ext+sg*v.depth*v.pip,frac={'FTR':0,'ETR':.5,'CTR':.75}[t];
+ const e2=frac==null?null:zt-sg*frac*v.depth*v.pip;
+ const W2=360,H=150,lo=Math.min(v.ext,far,entry),hi=Math.max(v.ext,far,entry),y=p=>20+(hi-p)/(hi-lo||1)*(H-40);
+ const svg=`<svg class="w" viewBox="0 0 ${W2} ${H}"><rect x="60" y="${Math.min(y(v.ext),y(far))}" width="240" height="${Math.abs(y(v.ext)-y(far))}" fill="var(--accent)" opacity=".15"/>
+  <line x1="40" x2="320" y1="${y(entry)}" y2="${y(entry)}" stroke="var(--buy)" stroke-width="2"/><text x="250" y="${y(entry)-4}" font-size="11" fill="var(--buy)">ورود ATR تریگر</text>
+  ${e2!=null?`<line x1="60" x2="300" y1="${y(e2)}" y2="${y(e2)}" stroke="var(--warn)" stroke-dasharray="5"/><text x="66" y="${y(e2)-4}" font-size="11" fill="var(--warn)">قاعده‌ی کسری</text>`:''}
+  <line x1="40" x2="320" y1="${y(v.ext)}" y2="${y(v.ext)}" stroke="var(--sell)"/><text x="250" y="${y(v.ext)+13}" font-size="11" fill="var(--sell)">انتهای گره</text></svg>`;
+ return row('نوع گره',t,c)+row('محل ورود طبق جزوه',where)+row('ورود به روش «نکته‌ی آسان»: انتهای گره ± ATR تریگر',entry.toFixed(5))
+  +(e2!=null?row('ورود به روش کسری از ناحیه',e2.toFixed(5)):'')+row('استاپ (برداشت): پشت انتهای گره',v.ext.toFixed(5),'bad')+svg},
+ 'طول گره با ATR سه تایم مقایسه می‌شود (صفحه‌ی ۴۲ تا ۴۵ و ۷۷). جای استاپ پشت انتهای گره برداشت من است؛ جزوه برای گره‌ها عدد استاپ جداگانه نداده و در صورت انگلف گره Eng SL اضافه می‌شود.');
+
+W.sltp=el=>form(el,'استاپ لاس و تارگت (ستاپ پیوت، شکل ۸-۱۲)',[
+ {k:'m',l:'مدل محاسبه',type:'select',v:'text',o:[['text','متن جزوه: ATR سه تایم'],['old','پنل قدیمی: ۱، ۳ و ۷ برابر یک ATR'],['new','پنل جدید: Pivot SL و Eng.SL']]},
+ {k:'dir',l:'جهت',type:'select',v:'sell',o:[['sell','فروش'],['buy','خرید']]},
+ {k:'entry',l:'قیمت ورود (شکست تریگرلاین)',v:1.0700},{k:'swing',l:'سوینگ مینور قبل از شکست (تایم تریگر)',v:1.0713},
+ {k:'at',l:'ATR تایم تریگر (پیپ) / پایه‌ی پنل قدیمی',v:13},{k:'ap',l:'ATR تایم پترن (پیپ)',v:39},{k:'as',l:'ATR تایم ساختار (پیپ)',v:91},
+ {k:'psl',l:'Pivot SL پنل جدید (پیپ)',v:14},
+ {k:'pip',l:'اندازه‌ی پیپ',v:0.0001},{k:'slm',l:'روش استاپ (دو مدل اول)',type:'select',v:'swing',o:[['swing','پشت سوینگ مینور'],['swingatr','سوینگ + ATR تریگر'],['atr','ورود ± ATR تریگر']]},
+ {k:'bal',l:'موجودی حساب ($)',v:1000},{k:'risk',l:'ریسک هر معامله (٪)',v:1},{k:'pv',l:'ارزش هر پیپ برای ۱ لات ($)',v:10}],v=>{
+ const sg=v.dir==='sell'?-1:1,P=v.pip,px=d=>(v.entry+sg*d*P).toFixed(5);
+ let sl,d1,d2,d3,lab,extra='';
+ if(v.m==='new'){const b=v.psl*3/4;sl=v.entry-sg*v.psl*P;d1=3*b;d2=7*b;d3=15*b;
+  lab=['TP1 = ۳b','TP2 = ۷b','TP3 = ۱۵b'];extra=row('پایه‌ی b = ¾ × Pivot SL',fa(b,2)+' پیپ')+row('Eng.SL = b ÷ ۴ (استاپ بعد از انگلف)',fa(b/4,1)+' پیپ','warn')}
+ else{sl=v.slm==='swing'?v.swing:v.slm==='swingatr'?v.swing-sg*v.at*P:v.entry-sg*v.at*P;
+  if(v.m==='text'){d1=v.at;d2=v.ap-v.at;d3=v.as-v.at;lab=['T1 = ATR تریگر','T2 = ATR پترن − ATR تریگر','T3 = ATR ساختار − ATR تریگر']}
+  else{d1=v.at;d2=3*v.at;d3=7*v.at;lab=['TP1 = ۱ × ATR','TP2 = ۳ × ATR','TP3 = ۷ × ATR']}}
+ const slp=Math.abs(v.entry-sl)/P,lots=(v.bal*v.risk/100)/(slp*v.pv),R=d=>' · '+fa(d,1)+' پیپ · R='+fa(d/slp,2);
+ return row('استاپ لاس',sl.toFixed(5)+' ('+fa(slp,1)+' پیپ)','bad')+extra
+  +(v.m==='new'?'':row('حداکثر مجاز (ATR تریگر)',fa(v.at)+' پیپ',slp<=v.at+1e-9?'ok':'warn'))
+  +row(lab[0],px(d1)+R(d1),'ok')+row(lab[1],px(d2)+R(d2),'ok')+row(lab[2],px(d3)+R(d3),'ok')
+  +row('حجم با ریسک '+fa(v.risk)+'٪',fa(lots,2)+' لات'+(lots<0.01?' (کمتر از حداقل ۰٫۰۱؛ تایم پایین‌تر بگیرید)':''),lots<0.01?'bad':'')},
+ 'مدل «متن جزوه» همان توضیح متن ستاپ ۵ است (۱۳، ۳۹−۱۳، ۹۱−۱۳). دو مدل دیگر برداشت من از اعداد پنل‌های روی چارت‌هاست و باید تأیید شوند: در پنل‌های قدیمی سه عدد تارگت همیشه ۱، ۳ و ۷ برابر یک عدد هستند (۱۳/۳۹/۹۱، ۲۸/۸۵/۱۹۸، ۲۴۳/۷۲۸/۱۶۹۹)؛ در پنل‌های جدید TPها ۳، ۷ و ۱۵ برابر پایه‌ی b هستند، Pivot SL حدود ۴/۳ برابر b و Eng.SL حدود b/۴ (مثلاً Pivot SL ۷۹ ← TP ۱۷۹/۴۱۷/۸۹۳). مبدأ اندازه‌گیری تارگت‌ها (ورود یا پیوت) روی پنل مشخص نیست؛ این‌جا از ورود حساب شده است.');
+
+W.risk=el=>form(el,'انتخاب تایم تریگر بر اساس سرمایه',[
+ {k:'bal',l:'موجودی ($)',v:1000},{k:'risk',l:'ریسک (٪)',v:1},{k:'pv',l:'ارزش پیپ برای ۱ لات ($)',v:10},{k:'min',l:'حداقل حجم (لات)',v:0.01},
+ {k:'a1',l:'ATR تایم A (پیپ)',v:90},{k:'a2',l:'ATR تایم B (پیپ)',v:210}],v=>{
+ const r=v.bal*v.risk/100,l1=r/(v.a1*v.pv),l2=r/(v.a2*v.pv);
+ return row('مبلغ ریسک',fa(r)+' $')+row('حجم با استاپ = ATR تایم A',fa(l1,3)+' لات',l1>=v.min?'ok':'bad')
+  +row('حجم با استاپ = ATR تایم B',fa(l2,3)+' لات',l2>=v.min?'ok':'bad')
+  +row('نتیجه',l2>=v.min?'هر دو تایم قابل استفاده‌اند':l1>=v.min?'فقط تایم A مناسب است':'هیچ‌کدام؛ تایم پایین‌تری انتخاب کنید')},
+ 'مثال صفحه‌ی ۲۴ جزوه: ۱۰۰۰ دلار، ریسک ۱٪، ATR روزانه ۹۰ و هفتگی ۲۱۰ پیپ.');
+
+$$('.widget').forEach(el=>{const f=W[el.dataset.widget];if(f)f(el);else el.remove()});
+</script>
+<script>{{ENGINE}}</script>
+<script>
+(function(){
+document.getElementById('nojs').remove();
+document.querySelectorAll('.anim').forEach(el=>TREX.mount(el));
+const first={};document.querySelectorAll('.anim').forEach(el=>{if(!first[el.dataset.anim])first[el.dataset.anim]=el});
+const secTitle=el=>{const s=el.closest('section');return s?s.querySelector('h3').textContent:''};
+const cards=document.getElementById('cards');
+const ids=TREX.ORDER.filter(id=>first[id]);
+const norm=t=>t.replace(/[\u200c\u064b-\u0652]/g,' ').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\s+/g,' ').toLowerCase();
+const words=id=>{const d=TREX.A[id];let t=d.title+' '+secTitle(first[id])+' '+(d.variants||[]).map(v=>v[1]).join(' ');
+  (d.variants?d.variants.map(v=>v[0]):[null]).forEach(v=>{try{(v?d.build(v):d.build()).steps.forEach(s=>t+=' '+String(s.cap).replace(/<[^>]+>/g,''))}catch(e){}});
+  return norm(t).replace(/"/g,'')};
+cards.innerHTML=ids.map(id=>{const d=TREX.A[id];return `<button class="card" data-id="${id}" data-tag="${d.tag}" data-t="${words(id)}">${TREX.thumb(id)}<span class="ct">${d.title}</span><span class="ck ${d.tag}">${d.tag==='setup'?'ستاپ':'مفهوم'} · ${secTitle(first[id])}</span></button>`}).join('');
+let tag='all';const filt=()=>{const q=norm(document.getElementById('fq').value).trim();cards.querySelectorAll('.card').forEach(c=>{c.hidden=!((tag==='all'||c.dataset.tag===tag)&&(!q||c.dataset.t.includes(q)))})};
+document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>{tag=b.dataset.f;document.querySelectorAll('.chips button').forEach(x=>x.classList.toggle('on',x===b));filt()});
+document.getElementById('fq').addEventListener('input',filt);
+cards.addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;const el=first[c.dataset.id];
+ el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600);setTimeout(()=>el._play&&el._play(),500)});
+})();
+</script>
+</body>
+</html>
