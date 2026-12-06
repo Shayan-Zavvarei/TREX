@@ -3,7 +3,7 @@
 // v0.1: shared engine only (no setups yet)
 //   timeframe ladder · ATR of three timeframes · candle classes · ATR-rule pivots
 //   pivot zones · FTC · trigger lines · SL/TP helper (text model, p.103)
-indicator("TREX v0.1 · موتور مشترک", shorttitle = "TREX v0.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+indicator("TREX v0.1.1 · موتور مشترک", shorttitle = "TREX v0.1.1", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
 
 // ═════════════════════════════ inputs ═════════════════════════════
 const string G_TF  = "۱. تایم‌فریم‌ها"
@@ -41,13 +41,14 @@ const string FTC_BOX = "میانه‌ی باکس"
 const string FTC_ATR = "کلوز ± ATR تایم پایین‌تر"
 string ftcMode = input.string(FTC_BOX, "روش FTC", options = [FTC_BOX, FTC_ATR], group = G_ZON)
 
-const string TP_TEXT = "متن جزوه"
+const string TP_TEXT = "ATR سه تایم"
 const string TP_MULT = "ضریب ATR تریگر"
 string tpModel = input.string(TP_TEXT, "مدل تارگت", options = [TP_TEXT, TP_MULT], group = G_TP)
 float  tpM1    = input.float(1.0, "ضریب T1", step = 0.5, group = G_TP, inline = "m")
 float  tpM2    = input.float(3.0, "T2", step = 0.5, group = G_TP, inline = "m")
 float  tpM3    = input.float(7.0, "T3", step = 0.5, group = G_TP, inline = "m")
 float  slMax   = input.float(1.0, "حداکثر استاپ (× ATR تریگر)", step = 0.1, group = G_TP)
+float  pipIn   = input.float(0.0, "اندازه‌ی پیپ (۰ = خودکار؛ طلا ۰٫۱)", minval = 0, step = 0.0001, group = G_TP)
 
 bool showS     = input.bool(true, "پیوت ساختار", group = G_VIS, inline = "s")
 bool zoneS     = input.bool(true, "ناحیه", group = G_VIS, inline = "s")
@@ -93,7 +94,13 @@ float aT = f_atrPrev()
 float aP = request.security(syminfo.tickerid, tfP, f_atrPrev(), lookahead = barmerge.lookahead_on)
 float aS = request.security(syminfo.tickerid, tfS, f_atrPrev(), lookahead = barmerge.lookahead_on)
 
-float pip = syminfo.mintick * 10
+// pip: gold 0.1, silver 0.01, forex 10 ticks; anything else 1 tick. Can be set by hand.
+f_pipAuto() =>
+    string t = syminfo.ticker
+    bool gold   = str.contains(t, "XAU") or str.contains(t, "GOLD")
+    bool silver = str.contains(t, "XAG") or str.contains(t, "SILVER")
+    gold ? 0.1 : silver ? 0.01 : syminfo.type == "forex" ? syminfo.mintick * 10 : syminfo.mintick
+float pip = pipIn > 0 ? pipIn : f_pipAuto()
 f_px(float x) =>
     na(x) ? "–" : str.tostring(x, format.mintick)
 f_pip(float x) =>
@@ -419,10 +426,10 @@ alertcondition(tlBrkDn, "TREX: شکست تریگرلاین صعودی", "TREX: �
 alertcondition(tlBrkUp, "TREX: شکست تریگرلاین نزولی", "TREX: تریگرلاین نزولی شکست (تریگر خرید)")
 
 // ═════════════════════════════ info table ═════════════════════════════
-var table tb = table.new(position.top_right, 4, 8, bgcolor = color.new(color.black, 80), border_color = color.new(color.gray, 70), border_width = 1)
+var table tb = table.new(position.top_right, 4, 8, bgcolor = color.new(#131722, 8), frame_color = color.new(#434651, 0), frame_width = 1, border_color = color.new(#434651, 0), border_width = 1)
 if showTable and barstate.islast
     color tc = color.white
-    table.cell(tb, 0, 0, "TREX v0.1", text_color = tc, text_size = size.small)
+    table.cell(tb, 0, 0, "TREX v0.1.1", text_color = tc, text_size = size.small)
     table.cell(tb, 1, 0, "ساختار", text_color = tc, text_size = size.small)
     table.cell(tb, 2, 0, "پترن", text_color = tc, text_size = size.small)
     table.cell(tb, 3, 0, "تریگر", text_color = tc, text_size = size.small)
