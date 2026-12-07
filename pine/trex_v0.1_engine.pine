@@ -27,7 +27,7 @@ float pvLegAtr  = input.float(2.4, "رفت: حداقل طول لگ (× ATR)", st
 int   pvLegBars = input.int(3, "رفت: یا حداقل تعداد کندل", minval = 1, group = G_PIV)
 float pvRetAtr  = input.float(1.0, "برگشت: حداقل اندازه (× ATR)", step = 0.1, group = G_PIV)
 int   pvRetBars = input.int(2, "برگشت: حداکثر تعداد کندل", minval = 1, group = G_PIV)
-float pvBigAtr  = input.float(1.2, "برگشت با یک کندل بزرگ (× ATR)", step = 0.1, group = G_PIV)
+float pvBigAtr  = input.float(1.2, "کندل پیوت لانگ‌بار: پوشش با خط فرضی وسط آن (× ATR)", step = 0.1, group = G_PIV, tooltip = "اگر کندل پیوت حداقل این اندازه باشد، کلوز از وسط آن رد شود کافی است و لازم نیست از انتهای آن رد شود.")
 bool  pvCover   = input.bool(true, "کندل برگشتی باید کندل پیوت را بپوشاند", group = G_PIV)
 
 const string ZN_BODY = "شدو تا بدنه"
@@ -127,8 +127,9 @@ f_clsName(int c) =>
 // come from the D / 4H candle itself, not from the chart bar.
 // A swing flips when price returns pvRetAtr × ATR from the extreme. The pivot is "ok" only if
 //   leg   : ≥ pvLegAtr × ATR, or ≥ pvLegBars candles of that timeframe
-//   speed : the return took ≤ pvRetBars candles of that timeframe, or one candle ≥ pvBigAtr × ATR
-//   cover : a later candle closed beyond the far end of the pivot candle (if pvCover is on)
+//   speed : the return took ≤ pvRetBars candles of that timeframe
+//   cover : a later candle of that timeframe closed beyond the far end of the pivot candle, or beyond its middle
+//           when the pivot candle is a long bar ≥ pvBigAtr × ATR (p.5, p.80) (if pvCover is on)
 
 // running candle of timeframe tf, built from chart bars
 f_htf(string tf) =>
@@ -203,16 +204,23 @@ method step(ZZ z, float thr, float lowAtr, int idx, float hO, float hH, float hL
             if not na(z.coverIdx) and idx == z.coverIdx
                 z.coverClose := hC
                 z.coverEnd   := s == 1 ? hL : hH
-            if na(z.coverIdx) and idx > z.extIdx and (z.extOpp - close) * s > 0
-                z.coverIdx   := idx
-                z.coverBar   := bar_index
-                z.coverClose := hC
-                z.coverEnd   := s == 1 ? hL : hH
+            // cover: a candle of this timeframe closes beyond the pivot candle's far end, or beyond its middle
+            // (hypothetical line) when the pivot candle is a long bar ≥ pvBigAtr × ATR (p.5, p.80). It is judged on
+            // this timeframe's close: if the candle pulls back before it closes, the cover is withdrawn.
+            float cvLvl = (z.ext - z.extOpp) * s >= pvBigAtr * thr ? (z.ext + z.extOpp) / 2 : z.extOpp
+            if idx > z.extIdx and (na(z.coverIdx) or idx == z.coverIdx)
+                bool beyond = (cvLvl - hC) * s > 0
+                if beyond and na(z.coverIdx)
+                    z.coverIdx   := idx
+                    z.coverBar   := bar_index
+                    z.coverClose := hC
+                    z.coverEnd   := s == 1 ? hL : hH
+                else if not beyond and idx == z.coverIdx
+                    z.coverIdx := na
             float ret = (z.ext - back) * s
             if bar_index > z.extBar and ret >= pvRetAtr * thr
                 int   nRet  = idx - z.extIdx
-                bool  bigC  = hH - hL >= pvBigAtr * thr and (hO - hC) * s > 0
-                bool  fast  = nRet <= pvRetBars or bigC
+                bool  fast  = nRet <= pvRetBars
                 float leg   = (z.ext - z.startPrice) * s
                 bool  legOK = leg >= pvLegAtr * thr or z.extIdx - z.startIdx >= pvLegBars
                 bool  cov   = not na(z.coverIdx)
@@ -269,10 +277,11 @@ var array<Zone> zonesT = array.new<Zone>()
 color C_HI = #d9534f
 color C_LO = #1f9d8b
 
-f_manage(array<Zone> arr) =>
+// a zone breaks only on a close of its own timeframe (p.7): kNew = a candle of that timeframe just closed, kC = its close
+f_manage(array<Zone> arr, bool kNew, float kC) =>
     for z in arr
         if z.active
-            bool broken = z.dir == 1 ? close > z.top : close < z.bot
+            bool broken = kNew and (z.dir == 1 ? kC > z.top : kC < z.bot)
             bool inNow  = high >= z.bot and low <= z.top
             if inNow and not z.inside
                 z.touches := z.touches + 1
@@ -324,9 +333,9 @@ f_drawPiv(Piv p, string tag, string name, bool show, bool zoneOn, float a, int t
             label.new(p.bar, p.price, "", style = label.style_circle, color = color.new(color.gray, 40), size = size.tiny, tooltip = tip)
     true
 
-f_manage(zonesS)
-f_manage(zonesP)
-f_manage(zonesT)
+f_manage(zonesS, iS != iS[1] and bar_index > 0, close[1])
+f_manage(zonesP, iP != iP[1] and bar_index > 0, close[1])
+f_manage(zonesT, true, close)
 f_drawPiv(pS, "S", "پیوت ساختار", showS, zoneS, aS, 75, zonesS)
 f_drawPiv(pP, "P", "پیوت پترن", showP, zoneP, aP, 85, zonesP)
 f_drawPiv(pT, "T", "پیوت تریگر", showT, zoneT, aT, 90, zonesT)
