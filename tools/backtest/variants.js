@@ -1,0 +1,15 @@
+const B={levels:'SP',minStop:+(process.env.BT_MINSTOP||0.3)};
+module.exports=[['پایه v0.2.1 (خروج T1)',{}],
+['فقط پیوت ساختار',{levels:'S'}],
+['۱. پیوت روی سطح (۰.۵ ATR)',{onLevel:0.5}],
+['۱. پیوت روی سطح (۱ ATR)',{onLevel:1}],
+['۲. شکست گره',{nodeBreak:true}],
+['۳. هم‌جهت با ساختار',{htf:true}],
+['۴. بدون سیگنال مخالف',{noOpp:true}],
+['۲+۳',{nodeBreak:true,htf:true}],
+['استاپ محدود به ۱ ATR',{wide:'cap'}],
+['حداکثر استاپ ۱.۵ ATR',{slMax:1.5}],
+['خروج: همه در T2',{exit:'T2'}],
+['خروج: T2 با سربه‌سر بعد از T1',{exit:'T2be'}],
+['خروج: سه قسمت، سربه‌سر بعد از T1',{exit:'thirds'}],
+].map(([n,p])=>[n,Object.assign({},B,p)]);
